@@ -1,0 +1,18 @@
+# Sample clips and results are generated, not committed.
+data/*
+!data/.gitkeep
+output/*
+!output/.gitkeep
+
+# Model weights are downloaded on first run.
+*.pt
+
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,8 @@
+# torch / torchvision are installed separately (CPU or CUDA wheels) - see Dockerfile / README.
+ultralytics==8.4.107
+lap==0.5.12
+
+# Web app
+fastapi==0.140.0
+uvicorn[standard]==0.51.0
+python-multipart>=0.0.20

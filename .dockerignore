@@ -1,0 +1,15 @@
+.git
+.github
+data
+output
+docs
+*.mp4
+*.avi
+*.mov
+*.pt
+__pycache__
+**/__pycache__
+*.pyc
+.venv
+venv
+README.md

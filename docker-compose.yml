@@ -1,0 +1,44 @@
+services:
+  # Web UI on http://localhost:8000 - CPU build.
+  web:
+    build: .
+    image: people-counting:latest
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./output:/app/output
+
+  # Same app, CUDA build, with the GPU passed through:
+  #   docker compose --profile gpu up web-gpu
+  web-gpu:
+    build:
+      context: .
+      args:
+        TORCH_INDEX: https://download.pytorch.org/whl/cu126
+    image: people-counting:gpu
+    profiles: ["gpu"]
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./output:/app/output
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  # One-shot command line run:
+  #   docker compose run --rm cli --source=data/crowd_street.mp4 --heatmap=output/heatmap.jpg
+  cli:
+    build: .
+    image: people-counting:latest
+    profiles: ["cli"]
+    volumes:
+      - ./data:/app/data
+      - ./output:/app/output
+    entrypoint: ["python", "src/track.py"]
+    command: ["--source=data/crowd_street.mp4", "--output=output/counted.mp4"]
