@@ -594,7 +594,7 @@
     }
     .source-tab-btn {
       flex: 1;
-      padding: 7px 12px;
+      padding: 8px 12px;
       border: 0;
       background: transparent;
       color: var(--muted);
@@ -603,11 +603,18 @@
       font-weight: 600;
       cursor: pointer;
       transition: all .15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+    }
+    .source-tab-btn:hover {
+      color: var(--text);
     }
     .source-tab-btn.active {
       background: var(--panel-3);
-      color: var(--text);
-      box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+      color: var(--accent-2);
+      box-shadow: 0 1px 6px rgba(0,0,0,0.3);
     }
     .stream-input-wrap {
       display: flex;
@@ -1232,8 +1239,20 @@
         <h2 class="card-title">1 · Fonte de Vídeo</h2>
         
         <div class="source-tabs">
-          <button class="source-tab-btn active" id="tab-src-file">Arquivo / Amostra</button>
-          <button class="source-tab-btn" id="tab-src-stream">Câmera IP / Ao Vivo</button>
+          <button class="source-tab-btn active" id="tab-src-file">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+            </svg>
+            Arquivo / Amostra
+          </button>
+          <button class="source-tab-btn" id="tab-src-stream">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="23 7 16 12 23 17 23 7"/>
+              <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+            </svg>
+            Câmera IP / Ao Vivo
+          </button>
         </div>
 
         <!-- Painel de Arquivo Local -->
@@ -1980,6 +1999,15 @@
       await fetch(`/api/jobs/${currentJob}/cancel`, { method: 'POST' }).catch(() => { });
     };
 
+    let clockInterval = null;
+
+    function updateLiveClock() {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString('pt-BR', { hour12: false });
+      const el = $('live-clock');
+      if (el) el.textContent = timeStr;
+    }
+
     async function poll() {
       if (!currentJob) return;
       let job;
@@ -2000,8 +2028,27 @@
 
       $('stage').innerHTML = stageText;
       $('speed').textContent = job.fps ? `${job.fps} FPS · ${job.present} pessoas no frame` : '';
-      if (job.fps) $('live-fps').textContent = `${job.fps.toFixed(1)} FPS`;
-      $('live-present').textContent = `${job.present} na cena`;
+
+      // Atualização dos Cards de Métricas de Pessoas Logo Abaixo do Vídeo
+      const present = job.present || 0;
+      const inside = job.inside || 0;
+      const outside = job.outside || 0;
+      const net = inside - outside;
+      const unique = job.unique || 0;
+      const fps = job.fps || 0;
+
+      if ($('live-card-present')) $('live-card-present').textContent = present;
+      if ($('live-card-in')) $('live-card-in').textContent = inside;
+      if ($('live-card-out')) $('live-card-out').textContent = outside;
+      if ($('live-card-net')) $('live-card-net').textContent = (net > 0 ? `+${net}` : `${net}`);
+      if ($('live-card-unique')) $('live-card-unique').textContent = unique;
+      if ($('live-card-fps')) $('live-card-fps').textContent = `${fps.toFixed(1)} FPS`;
+
+      if ($('live-event-text')) {
+        const timeStr = new Date().toLocaleTimeString('pt-BR', { hour12: false });
+        $('live-event-text').textContent = `[${timeStr}] Ocupação: ${present} pessoa(s) | Linha: ${inside} in, ${outside} out | Total Únicos: ${unique} IDs`;
+      }
+
       const known = job.progress >= 0;
       $('bar').classList.toggle('indeterminate', !known);
       if (known) $('bar').firstElementChild.style.width = `${Math.round(job.progress * 100)}%`;
@@ -2019,6 +2066,19 @@
       if (source && source.preview) {
         imgEl.src = source.preview;
       }
+
+      if (source) {
+        if ($('live-cam-name')) $('live-cam-name').textContent = source.name || 'Câmera Principal';
+        if ($('live-stream-resolution')) $('live-stream-resolution').textContent = `${source.width}×${source.height}px · ${source.fps.toFixed(0)} FPS`;
+        if ($('live-feed-badge-text')) {
+          $('live-feed-badge-text').textContent = source.is_live ? 'STREAM AO VIVO (CÂMERA IP)' : 'PROCESSAMENTO EM TEMPO REAL';
+        }
+      }
+
+      // Inicia relógio em tempo real do CCTV HUD
+      updateLiveClock();
+      clearInterval(clockInterval);
+      clockInterval = setInterval(updateLiveClock, 1000);
 
       function nextFrame() {
         if (!liveStreaming) return;
@@ -2041,6 +2101,7 @@
 
     function stopLiveStream() {
       liveStreaming = false;
+      clearInterval(clockInterval);
       $('live-stream').src = '';
     }
 
