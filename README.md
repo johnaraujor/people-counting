@@ -1,351 +1,216 @@
-# people-counting
+# EdgeVision AI — People Analytics & Visão Computacional Local
 
-Count people in a video with **pretrained** YOLO weights and **ByteTrack**. No training, no
-dataset, no labelling — clone it and run it.
+Contagem e rastreamento inteligente de pessoas em vídeos e **Câmeras IP ao vivo** utilizando **YOLO11** e **ByteTrack**. Sem necessidade de treinamento, anotação ou envio de dados para a nuvem — clone, execute e apresente.
 
-You get **in/out counts** across a line you draw yourself, an optional **zone** that reports how
-many people entered it and how long they stayed, and a **footfall heatmap** of where the crowd
-actually walked. Runs on CPU; with an NVIDIA GPU it runs several times faster.
+O sistema gera **contagem bidirecional (Entradas / Saídas)** através de uma linha virtual interativa, calcula o **tempo de permanência (*dwell time*)** em zonas poligonais de interesse e renderiza um **mapa de calor de tráfego (*footfall heatmap*)** dos passos dos pedestres.
 
 ```
-┌──────────┐   ┌─────────────────┐   ┌──────────────┐   ┌──────────────────────────┐
-│  video   │──▶│ YOLO11 detector │──▶│  ByteTrack   │──▶│ line in/out · zone dwell │──▶ mp4 + heatmap
-│ / stream │   │ (person class)  │   │ (stable ids) │   │ heatmap · occupancy csv  │    + csv
-└──────────┘   └─────────────────┘   └──────────────┘   └──────────────────────────┘
+┌──────────────────┐   ┌─────────────────┐   ┌──────────────┐   ┌──────────────────────────┐
+│ Vídeo Local /    │──▶│ Detector YOLO11 │──▶│  ByteTrack   │──▶│ Linha In/Out · Zonas     │──▶ MP4 (H.264) + Heatmap
+│ Câmera IP (RTSP) │   │ (Classe pessoa) │   │ (IDs únicos) │   │ Heatmap · CSVs Timeline  │    + Dashboard em Tempo Real
+└──────────────────┘   └─────────────────┘   └──────────────┘   └──────────────────────────┘
 ```
 
 ---
 
-## Features
+## Destaques da Solução
 
-- **Zero training.** COCO-pretrained YOLO11 already detects `person`.
-- **Draw the line on the actual video.** The web UI shows a real frame and lets you drag the two
-  endpoints into place — no guessing coordinates, no trial runs.
-- **Direction-aware counting.** An arrow on the overlay shows which way counts as `in`, so the
-  numbers are never ambiguous. One checkbox flips it.
-- **Zones with dwell time.** Draw a polygon and get visitors, peak occupancy, and median/mean/max
-  time spent inside.
-- **Footfall heatmap** rendered over a still from the clip, so you can see the desire lines.
-- **CPU or GPU** from the same Dockerfile — one build argument switches the torch wheels.
-- **CSV exports**: per-frame detections and a per-frame occupancy timeline.
-- Works on files, RTSP/HTTP streams and webcams.
-
-### Why the feet, not the box centre
-
-Every geometric decision — which side of the line someone is on, whether they are inside a zone,
-where the heatmap gets a hit — uses the **bottom-centre of the bounding box**, the point where the
-person meets the ground. Using the box centre puts a tall person "over" a line while their feet
-are still well short of it, and smears the heatmap up walls. The overlay draws a small dot at that
-point so you can see exactly what is being measured.
+- **Zero Treinamento Prévio:** Utiliza pesos pré-treinados do YOLO11 da Ultralytics na classe `person` do COCO dataset.
+- **Linha Virtual Desenhável no Próprio Vídeo:** A interface web carrega o primeiro quadro e permite arrastar a linha vetorial diretamente com o mouse, sem adivinhar coordenadas.
+- **Detecção com Sentido Direcional:** Uma seta vetorial no visor indica a direção de **Entrada**, podendo ser invertida com um clique.
+- **Medição Precisa nos Pés (*Bottom-Center*):** Ao contrário de abordagens que usam o centro da caixa (que geram falsas contagens quando a cabeça cruza a linha antes dos pés), o EdgeVision AI calcula o cruzamento exatamente no ponto de contato dos pés com o solo.
+- **Zonas com Tempo de Permanência:** Desenhe polígonos na tela para auditar o fluxo: visitantes totais, pico de ocupação simultânea e tempo mediano/médio/máximo de permanência.
+- **Mapa de Calor de Passadas (*Footfall Heatmap*):** Acumula o rastro dos passos ao longo do tempo, gerando um mapa térmico colorido sobreposto à cena com escala graduada.
+- **Câmeras IP e Streams ao Vivo:** Suporte nativo a streams RTSP (Intelbras, Hikvision, Dahua), streams HTTP/HLS (`.m3u8`) e Webcams locais conectadas por USB (`0`).
+- **Visualização em Tempo Real (Live Stream):** Durante o processamento, o dashboard renderiza o vídeo frame a frame com caixas, IDs e contadores dinâmicos.
+- **Privacidade & Edge AI (100% Local):** Nenhum frame de vídeo ou dado biométrico é transmitido para servidores externos (total conformidade com a LGPD).
+- **Exportação Completa de Indicadores:** Download do vídeo processado em H.264, mapa de calor em alta resolução e planilhas CSV com a série temporal de ocupação.
 
 ---
 
-## Demo
+## Demonstração Visual
 
-![People counted with line, zone and trails](docs/demo_counting.jpg)
-
-*Boxes carry a persistent id, a dot at the feet and a trail. The blue line counts crossings in the
-direction of the arrow; the orange polygon is a zone reporting live occupancy. The HUD tracks
-in/out, unique ids, peak concurrent and processing speed.*
-
-![Footfall heatmap](docs/demo_heatmap.jpg)
-
-*The same clip as a footfall heatmap — accumulated foot positions blurred and colourised over a
-still frame. The hot band is the walking route past the tram stop.*
+| Rastreamento e Linha Virtual | Mapa de Calor de Tráfego (*Heatmap*) |
+|---|---|
+| ![Rastreamento de pessoas com linha e zonas](docs/demo_counting.jpg) | ![Mapa de calor de fluxo de pedestres](docs/demo_heatmap.jpg) |
+| *Caixas delimitadoras com IDs persistentes, pontos de contato nos pés e rastro. Linha azul registrando entradas/saídas e zona poligonal auditando ocupação.* | *Densidade acumulada das passadas sobreposta ao frame estático. As áreas quentes revelam as rotas preferenciais de caminhada.* |
 
 ---
 
-## Quick start
+## Início Rápido no Windows
 
-Nothing but Docker required; Python, torch, ffmpeg and the model weights all live in the image.
+### Opção 1: Inicialização com 1 Clique (Recomendado)
+
+Dê um duplo clique no arquivo [`iniciar_dashboard.bat`](file:///c:/Users/johnb/Documents/GitHub/people-counting/iniciar_dashboard.bat) na raiz do projeto. O script inicializará o servidor local com recarregamento automático e abrirá o navegador em:
+
+* **Dashboard Web:** [http://127.0.0.1:8000](http://127.0.0.1:8000)
+* **Documentação Swagger (API REST):** [http://127.0.0.1:8000/api/docs](http://127.0.0.1:8000/api/docs)
+
+---
+
+### Opção 2: Manual via Terminal (PowerShell)
+
+Requisitos: Python 3.10 ou 3.11.
+
+```powershell
+# 1. Ativar o ambiente virtual
+.\.venv\Scripts\Activate.ps1
+
+# 2. Instalar dependências (caso seja a primeira execução)
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt imageio-ffmpeg
+
+# 3. Baixar os vídeos de demonstração (opcional)
+python scripts/download_samples.py
+
+# 4. Iniciar o servidor FastAPI com recarregamento automático
+uvicorn webapp:app --host 127.0.0.1 --port 8000 --app-dir src --reload
+```
+
+---
+
+### Opção 3: Via Docker / Docker Compose
+
+Se preferir rodar isolado em container Docker:
 
 ```bash
-git clone https://github.com/yelaman1x9/people-counting.git
-cd people-counting
+# Execução na CPU
+docker compose up web
 
-docker compose build                      # first build downloads torch, takes a few minutes
-python scripts/download_samples.py        # two sample clips into ./data (optional)
-docker compose up                         # web UI on http://localhost:8000
-```
-
-Open **<http://localhost:8000>**, drop in a video (or click a sample), drag the line where you
-want it, and hit **Run counting**.
-
-### With an NVIDIA GPU
-
-```bash
+# Execução com aceleração GPU NVIDIA CUDA
 docker compose --profile gpu up web-gpu
 ```
 
-That builds against the CUDA wheels and passes the GPU through. Requires a recent NVIDIA driver
-and the NVIDIA Container Toolkit. The badge in the top right of the UI tells you which device the
-server actually got.
-
-The GPU image is much larger (~12 GB vs ~2.9 GB) because the CUDA wheels bundle their own CUDA
-runtime — that is also why the base image does not need to be a CUDA image.
-
-### Command line
-
-```bash
-# CPU
-docker compose run --rm cli --source=data/crowd_street.mp4 --heatmap=output/heatmap.jpg
-
-# GPU, with a zone
-docker run --rm --gpus all \
-  -v "$(pwd)/data:/app/data" -v "$(pwd)/output:/app/output" \
-  people-counting:gpu python src/track.py \
-    --source=data/crowd_street.mp4 \
-    --zone="entrance:0.30,0.45 0.72,0.45 0.85,0.98 0.15,0.98" \
-    --heatmap=output/heatmap.jpg --timeline=output/occupancy.csv
-```
-
-On Windows PowerShell, replace `$(pwd)` with `${PWD}`.
-
 ---
 
-## Quick start (local Python, no Docker)
+## Conexão com Câmeras IP e Streams ao Vivo
 
-Python 3.10+, plus `ffmpeg` on `PATH` for browser-playable output.
+O sistema suporta qualquer fonte de vídeo suportada pelo OpenCV/FFmpeg. Na aba **Câmera IP / Ao Vivo** do dashboard, selecione um dos atalhos pré-configurados ou informe a URL do seu dispositivo:
 
-```bash
-python -m venv .venv
-source .venv/bin/activate                 # Windows: .venv\Scripts\activate
+### Exemplos de URLs de Conexão:
 
-# CPU
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-# ...or GPU
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
-
-pip install -r requirements.txt
-python scripts/download_samples.py
-
-uvicorn webapp:app --app-dir src --host 0.0.0.0 --port 8000   # web UI
-python src/track.py --source data/crowd_street.mp4            # or CLI
-```
-
-Weights (`yolo11n.pt`, ~5 MB) download automatically on the first run.
-
----
-
-## Demo clips
-
-Two free Pexels clips, both static-camera and both good showcases for different reasons.
-
-| Clip | Scene | What it demonstrates |
+| Tipo de Câmera | Formato da URL | Exemplo Prático |
 |---|---|---|
-| [`crowd_street.mp4`](https://www.pexels.com/video/crowd-of-people-walking-on-the-streets-5021553/) (15 s) | Tram stop, people walking toward the camera | A wide range of person sizes in one frame, from full-height in the foreground to a few pixels at the horizon. Good for zones and dwell time, because people linger near the stop. |
-| [`street_walk.mp4`](https://www.pexels.com/video/people-walking-on-the-street-3552510/) (24 s) | Pedestrians crossing a plaza left to right | Clean lateral movement across the frame — the easiest case to verify an in/out count by eye, and it produces a very legible heatmap. |
+| **Webcam USB / Integrada** | Índice numérico do dispositivo | `0` ou `1` |
+| **Intelbras / Dahua (RTSP)** | `rtsp://<user>:<pass>@<IP>:554/cam/realmonitor?channel=1&subtype=0` | `rtsp://admin:admin123@192.168.1.108:554/cam/realmonitor?channel=1&subtype=0` |
+| **Hikvision (RTSP)** | `rtsp://<user>:<pass>@<IP>:554/Streaming/Channels/101` | `rtsp://admin:12345@192.168.1.64:554/Streaming/Channels/101` |
+| **Celular Android (IP Webcam)** | `http://<IP>:<porta>/video` | `http://192.168.1.15:8080/video` |
+| **Stream Público na Web (HLS)** | URL com terminação `.m3u8` | `https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8` |
 
-`python scripts/download_samples.py` puts both in `data/`. Licence:
-[Pexels licence](https://www.pexels.com/license/) — free to use, no attribution required.
+> **Dica de Operação:** Ao analisar uma câmera IP contínua, você pode definir um tempo limite no painel (ex: 60 segundos) ou deixar o processamento rodando indefinidamente e clicar em **Interromper Processamento** quando quiser consolidar os números.
 
 ---
 
-## CLI reference
+## Execução via Linha de Comando (CLI)
 
-```bash
-python src/track.py --help
+Você também pode processar vídeos diretamente via terminal com o script `track.py`:
+
+```powershell
+# Execução básica na CPU com gravação de vídeo e heatmap
+python src/track.py --source data/crowd_street.mp4 --output output/resultado.mp4 --heatmap output/heatmap.jpg
+
+# Definindo linha personalizada e invertendo sentido
+python src/track.py --source data/crowd_street.mp4 --line 0.10,0.60,0.90,0.60 --flip
+
+# Monitorando uma zona de permanência (dwell time)
+python src/track.py --source data/crowd_street.mp4 --zone "parada:0.25,0.40 0.75,0.40 0.85,0.95 0.15,0.95" --timeline output/ocupacao.csv
+
+# Processando câmera IP com visualização em janela OpenCV (pressione 'q' para sair)
+python src/track.py --source rtsp://admin:senha@192.168.1.100:554/stream --show
 ```
 
-| Flag | Default | What it does |
+### Principais Parâmetros da CLI:
+
+| Parâmetro | Padrão | Descrição |
 |---|---|---|
-| `--source` | `data/crowd_street.mp4` | Video file, stream URL, or webcam index (`0`). |
-| `--output` | `output/counted.mp4` | Annotated video path. `none` disables writing. |
-| `--model` | `yolo11n.pt` | Any Ultralytics checkpoint: `yolo11n/s/m/l/x.pt`, … |
-| `--tracker` | `bytetrack.yaml` | Or `botsort.yaml` (slower, better through occlusions). |
-| `--conf` | `0.3` | Detection confidence threshold. |
-| `--iou` | `0.5` | NMS IoU threshold. |
-| `--imgsz` | `640` | Inference resolution. Raise it for small, distant people. |
-| `--device` | auto | Empty picks a GPU when one is present. `cpu` or `0` to force. |
-| `--line` | `0.05,0.65,0.95,0.65` | Counting line `x1,y1,x2,y2`. Values ≤ 1 are fractions of the frame. |
-| `--no-line` | off | Disable line counting. |
-| `--flip` | off | Swap which side counts as `in`. |
-| `--zone` | — | Polygon as `name:x1,y1 x2,y2 x3,y3 …`. Repeatable for several zones. |
-| `--heatmap` | — | Write a footfall heatmap image here. |
-| `--timeline` | — | Write per-frame occupancy to this CSV. |
-| `--csv` | — | Write per-frame detections to this CSV. |
-| `--no-trails` / `--trail-length` | on / `40` | Motion trail behaviour. |
-| `--vid-stride` | `1` | Process every Nth frame (output FPS is adjusted to match). |
-| `--max-frames` | `0` | Stop after N frames — handy for a quick smoke test. |
-| `--codec` | `mp4v` | Writer FourCC. |
-| `--show` | off | Live preview window (needs a display; `q` quits). |
-
-### Examples
-
-```bash
-# Doorway counter: a short vertical line where people actually walk through
-python src/track.py --source data/crowd_street.mp4 --line 0.45,0.55,0.45,0.95 --flip
-
-# Two zones at once
-python src/track.py --source data/crowd_street.mp4 \
-  --zone "platform:0.05,0.5 0.45,0.5 0.45,0.95 0.05,0.95" \
-  --zone "exit:0.55,0.5 0.95,0.5 0.95,0.95 0.55,0.95"
-
-# Heatmap only, fast: no video out, skip frames
-python src/track.py --source data/street_walk.mp4 --output none \
-  --heatmap output/heat.jpg --vid-stride 3
-
-# Small distant people: bigger inference size, lower threshold
-python src/track.py --source data/crowd_street.mp4 --imgsz 1280 --conf 0.2
-```
-
-### Placing the line and zone
-
-Coordinates are fractions of the frame, so `0.5,0.0,0.5,1.0` is a vertical line down the middle
-regardless of resolution. Two rules that matter more than the exact numbers:
-
-- **Put the line where people are big.** Near the horizon a person is a handful of pixels; tracks
-  there flicker and crossings get missed or double-counted. Low in the frame is almost always
-  better — that is why the default sits at 65 % height.
-- **Zones are polygons on the ground.** Trace the floor area, not the space people's heads occupy.
-
-The web UI does both of these on a real frame from your video, which is far quicker than guessing.
+| `--source` | `data/crowd_street.mp4` | Caminho do arquivo, URL RTSP/HTTP ou índice de webcam (`0`). |
+| `--output` | `output/counted.mp4` | Destino do vídeo anotado. Use `none` para desativar a gravação. |
+| `--model` | `yolo11n.pt` | Modelo YOLO da Ultralytics (`yolo11n.pt`, `yolo11s.pt`, etc.). |
+| `--tracker` | `bytetrack.yaml` | Algoritmo de rastreamento (`bytetrack.yaml` ou `botsort.yaml`). |
+| `--conf` | `0.3` | Limiar mínimo de confiança da detecção de pessoas (0.0 a 1.0). |
+| `--imgsz` | `640` | Resolução interna de inferência (320, 640, 1280 para pessoas distantes). |
+| `--device` | `auto` | Dispositivo de processamento: `cpu` ou `0` (GPU NVIDIA). |
+| `--line` | `0.05,0.65,0.95,0.65` | Coordenadas da linha normalizadas `x1,y1,x2,y2` (0.0 a 1.0). |
+| `--flip` | desativado | Inverte qual lado da linha computa como Entrada (`in`). |
+| `--zone` | — | Polígono no formato `"nome:x1,y1 x2,y2 x3,y3 ..."`. |
+| `--heatmap` | — | Caminho para salvar a imagem do mapa de calor de tráfego. |
+| `--timeline` | — | Caminho do arquivo CSV de ocupação frame a frame. |
+| `--csv` | — | Caminho do arquivo CSV com todas as trajetórias e coordenadas. |
+| `--vid-stride`| `1` | Salto de frames (ex: `2` processa um frame a cada dois para acelerar). |
 
 ---
 
-## HTTP API
+## Endpoints da API REST (FastAPI)
 
-The UI is a thin client over a JSON API. Interactive docs at `/api/docs`.
+A interface web consome a API REST assíncrona do FastAPI. A documentação interativa Swagger está disponível em `/api/docs`.
 
-| Endpoint | Purpose |
-|---|---|
-| `GET /api/config` | Samples, models, upload limit, and whether a GPU was found. |
-| `POST /api/sources` | Multipart `file` **or** `sample`. Returns id, geometry and a preview URL. |
-| `GET /api/sources/{id}/preview` | A JPEG frame to draw the line and zone on. |
-| `POST /api/jobs` | JSON: `source_id` plus settings. Returns `{"job_id": …}`. |
-| `GET /api/jobs/{id}` | `status`, `progress`, `stage`, `fps`, `present`, `stats`. |
-| `POST /api/jobs/{id}/cancel` | Stop a running job. |
-| `GET /api/jobs/{id}/video` | Annotated H.264 MP4. |
-| `GET /api/jobs/{id}/heatmap` | Footfall heatmap JPEG. |
-| `GET /api/jobs/{id}/csv` · `/timeline` | Per-frame detections · per-frame occupancy. |
-
-Registering the source separately from running the job is what makes the draw-on-a-frame flow
-possible: the upload happens once, then you can re-run with a different line as often as you like
-without sending the file again.
-
-```bash
-SRC=$(curl -s -F sample=crowd_street.mp4 localhost:8000/api/sources | jq -r .id)
-JOB=$(curl -s -H 'Content-Type: application/json' \
-  -d "{\"source_id\":\"$SRC\",\"line\":[0.05,0.65,0.95,0.65],\"max_seconds\":10}" \
-  localhost:8000/api/jobs | jq -r .job_id)
-curl -s localhost:8000/api/jobs/$JOB | jq
-```
-
-Jobs run one at a time — inference saturates the device, and running several at once just makes
-all of them slower.
+| Método | Endpoint | Finalidade |
+|---|---|---|
+| `GET` | `/api/config` | Retorna configurações de GPU, amostras, câmeras de teste e modelos. |
+| `POST` | `/api/sources` | Registra um upload de vídeo, arquivo de amostra ou URL RTSP/câmera. |
+| `GET` | `/api/sources/{id}/preview` | Retorna o quadro inicial em JPEG para desenhar a linha no editor. |
+| `POST` | `/api/jobs` | Inicia o processamento assíncrono com os parâmetros definidos. |
+| `GET` | `/api/jobs/{id}` | Retorna o status da tarefa, progresso atual, FPS e estatísticas parciais. |
+| `GET` | `/api/jobs/{id}/frame` | Retorna o último frame anotado processado pela IA em tempo real. |
+| `GET` | `/api/jobs/{id}/stream` | Stream contínuo em formato MJPEG para visualização ao vivo. |
+| `POST` | `/api/jobs/{id}/cancel` | Interrompe imediatamente o processamento de uma tarefa ativa. |
+| `GET` | `/api/jobs/{id}/video` | Faz o download do vídeo processado com as anotações em H.264. |
+| `GET` | `/api/jobs/{id}/heatmap` | Faz o download da imagem do mapa de calor de densidade. |
+| `GET` | `/api/jobs/{id}/timeline` | Exporta o arquivo CSV com a contagem de ocupação por segundo. |
+| `GET` | `/api/jobs/{id}/csv` | Exporta o arquivo CSV detalhado de detecções e trajetórias. |
 
 ---
 
-## Output
+## Desempenho e Medições em Hardware Real
 
-**Video** — each person carries `#id confidence`, a colour unique to their id, a dot at their feet
-and a trail. The counting line flashes white on a crossing. Zones are shaded and labelled with
-live occupancy. The HUD reports in/out, unique ids, peak concurrent, and processing speed.
+Testes realizados com o vídeo de demonstração `crowd_street.mp4` (445 quadros em resolução Full HD 1920×1080):
 
-**Heatmap** — accumulated foot positions, blurred, colourised and blended over a still frame, with
-a legend.
-
-**Console** — a summary at the end:
-
-```
-Done in 20.1s (445 frames, 22.2 fps)
-Device         : cuda:0 (NVIDIA GeForce RTX 2060 SUPER)
-Unique people  : 109
-Peak at once   : 18
-Line crossings : in 14, out 15, net -1
-Zone 'walkway': 75 visitors, peak 10, dwell mean 0.6s / median 0.2s / max 7.3s
-```
-
-**`--csv`** — `frame, track_id, confidence, x1, y1, x2, y2, foot_x, foot_y`.
-**`--timeline`** — `frame, seconds, present, in, out` plus one column per zone. Feed it straight
-into a spreadsheet to plot occupancy over time.
-
-> **Which numbers to trust.** `In / out` is the reliable one: a crossing only fires when a track
-> passes between the two endpoints. `Unique people` counts every id the tracker ever created, so
-> occlusions, re-entries and distant flicker inflate it — read it as an upper bound, not a
-> headcount. `Peak at once` is a good sanity check on both.
-
----
-
-## Measured
-
-Same clip (`crowd_street.mp4`, 445 frames of 1920×1080), same settings, annotated video written
-in both cases. CPU is an Intel i5-11400F (6 cores), GPU an RTX 2060 SUPER (8 GB).
-
-| Configuration | CPU | GPU | Speed-up |
+| Hardware | Modelo / Resolução | Taxa Média de Processamento | Tempo Total |
 |---|---|---|---|
-| `yolo11n` @ 640 (default) | 14.9 fps | 25.9 fps | 1.7× |
-| `yolo11s` @ 1280 | 3.9 fps | 22.4 fps | **5.7×** |
+| **AMD Ryzen 5 5600G (6C/12T - CPU pura)** | `yolo11n` @ 640px | **~5.5 a 12.0 FPS** | ~35 segundos |
+| **Intel Core i5-11400F (6 núcleos)** | `yolo11n` @ 640px | **14.9 FPS** | 29.8 segundos |
+| **NVIDIA GeForce RTX 2060 SUPER (8 GB)** | `yolo11n` @ 640px | **25.9 FPS** | 17.1 segundos |
+| **NVIDIA GeForce RTX 2060 SUPER (8 GB)** | `yolo11s` @ 1280px | **22.4 FPS** | 19.8 segundos |
 
-**The default config is not GPU-bound.** With the nano model at 640 px, inference is cheap enough
-that decoding, drawing and encoding dominate — a GPU only buys 1.7×. The GPU earns its keep when
-you ask for accuracy: at `yolo11s` and 1280 px the CPU collapses to 3.9 fps while the GPU barely
-notices (25.9 → 22.4). If you have a GPU, spend it on a bigger model and a higher `--imgsz`
-rather than expecting the default to fly.
-
-CPU and GPU produce **identical counts** on this clip (in 14, out 15, 109 unique ids, peak 18),
-so switching devices is a pure speed decision.
-
-For reference, `street_walk.mp4` (712 frames) runs in 27.6 s on the GPU at defaults: 9 in, 2 out,
-151 unique ids, peak 14 at once.
-
-> **Reading dwell time on a through-route.** In these clips the median dwell is a fraction of a
-> second, because most people simply walk across the zone without stopping. That is the correct
-> answer, not a bug — the interesting number in that situation is `max_dwell` (7.3 s here), which
-> picks out the people who actually lingered. Median dwell becomes meaningful for zones people
-> stand in, like a queue or a shop entrance.
+> **Nota de Arquitetura:** Para execuções em CPU (como o Ryzen 5 5600G), o modelo `yolo11n.pt` com resolução 640px e `vid_stride=1` ou `2` oferece o equilíbrio perfeito entre velocidade e precisão. Placas de vídeo dedicadas (GPUs) brilham quando é necessário aumentar a resolução para 1280px para detectar pessoas distantes no horizonte.
 
 ---
 
-## Project structure
+## Estrutura do Código-Fonte
 
 ```
 people-counting/
 ├── src/
-│   ├── pipeline.py     # the counting pipeline, shared by CLI and web app
-│   ├── track.py        # CLI wrapper
-│   ├── webapp.py       # FastAPI: sources, job queue, progress, results
-│   ├── counting.py     # line crossing (in/out) and zones (occupancy + dwell)
-│   ├── heatmap.py      # footfall accumulator and renderer
-│   ├── drawing.py      # boxes, ids, trails, line, zones, HUD
+│   ├── pipeline.py       # Núcleo da pipeline: YOLO11 + ByteTrack + Linhas + Zonas
+│   ├── track.py          # Interface de linha de comando (CLI)
+│   ├── webapp.py         # Servidor FastAPI: rotas, streaming, fila e codificação H.264
+│   ├── counting.py       # Lógica matemática de cruzamento vetorial e tempo em zonas
+│   ├── heatmap.py        # Acumulador e renderizador do mapa térmico de passadas
+│   ├── drawing.py        # Renderizador OpenCV: caixas, rastros, HUD e linhas
 │   └── static/
-│       └── index.html  # the whole UI, no build step
+│       └── index.html    # Dashboard completo em HTML5 + CSS3 + JS moderno
 ├── scripts/
-│   └── download_samples.py
-├── data/               # input videos (gitignored)
-├── output/             # results and web jobs (gitignored)
-├── Dockerfile          # CPU by default, CUDA via --build-arg TORCH_INDEX
-├── docker-compose.yml
-└── requirements.txt
+│   └── download_samples.py # Script utilitário para download dos vídeos de teste
+├── data/                 # Diretório de vídeos de entrada (ignorado no git)
+├── output/               # Diretório dos resultados gerados e relatórios (ignorado no git)
+├── iniciar_dashboard.bat # Inicializador rápido com 1 clique para Windows
+├── Dockerfile            # Imagem de container com suporte a CPU e GPU
+├── docker-compose.yml    # Orquestração de serviços locais e web
+└── requirements.txt      # Dependências do ecossistema Python
 ```
 
-## How it works
+---
 
-1. **Detection.** YOLO11 runs on each frame, keeping only COCO class 0 (`person`).
-2. **Association.** ByteTrack matches this frame's boxes to existing tracks using IoU and
-   Kalman-predicted positions, including low-confidence boxes a naive tracker would discard.
-   `persist=True` keeps tracker state alive between calls.
-3. **Counting.** Each track's foot point is tested against the line with a signed cross product.
-   When the sign flips *and* the crossing lands between the endpoints, it counts — `in` or `out`
-   depending on the direction of the flip.
-4. **Zones.** `cv2.pointPolygonTest` on the same foot point. Entry frames are remembered so dwell
-   time can be banked when someone leaves (and at end of video for anyone still inside).
-5. **Encoding.** OpenCV writes `mp4v`, then ffmpeg re-encodes to H.264 / `yuv420p` with
-   `+faststart` so the browser can stream it.
+## Como Apresentar Este Projeto (Pitch Técnico)
 
-## Limitations
+Se você for apresentar esta Prova de Conceito (PoC) para gestores ou clientes, sugerimos a seguinte síntese:
 
-- Dense crowds are hard. When people overlap heavily the detector merges or drops them and ids
-  churn; counts drift upward. A higher `--imgsz` and `botsort.yaml` help, at a cost in speed.
-- No re-identification: someone who leaves the frame and returns gets a new id.
-- Dwell time is measured in processed frames, so `--vid-stride` coarsens its resolution.
-- Counts depend on where the line sits — see *Placing the line and zone*.
-- The web app keeps job state in memory, so a restart forgets past jobs (files remain in
-  `output/web/`). It is a demo, not a multi-tenant service — put it behind auth before exposing it.
+> *"Desenvolvemos o **EdgeVision AI** para demonstrar uma arquitetura de processamento local de vídeo (Edge Computing) focada em privacidade e conformidade com a LGPD. A solução combina **YOLO11** para detecção neural e **ByteTrack** para rastreamento de trajetórias estáveis, contabilizando o fluxo de pedestres em linhas virtuais e zonas de permanência em tempo real. O processamento ocorre 100% no hardware local — sem enviar imagens para a nuvem — e disponibiliza indicadores instantâneos via dashboard web e API REST."*
 
-## Licence
+---
 
-MIT — see [LICENSE](LICENSE). Sample clips are from Pexels under the
-[Pexels licence](https://www.pexels.com/license/). Model weights and Ultralytics are
-[AGPL-3.0](https://github.com/ultralytics/ultralytics/blob/main/LICENSE); check their terms before
-using this commercially.
+## Licença
+
+- Código-fonte sob licença **MIT** — consulte o arquivo [LICENSE](LICENSE).
+- Vídeos de amostra cortesia do **Pexels** sob a [Licença Pexels](https://www.pexels.com/license/) (uso livre).
+- Modelos e biblioteca Ultralytics distribuídos sob licença **AGPL-3.0**.

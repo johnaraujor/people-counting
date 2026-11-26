@@ -37,7 +37,21 @@ def main() -> int:
             continue
         print(f"{name}: downloading from {url}")
         try:
-            urllib.request.urlretrieve(url, target, reporthook=report)
+            req = urllib.request.Request(
+                url,
+                headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+            )
+            with urllib.request.urlopen(req) as resp, open(target, "wb") as out_file:
+                total = int(resp.headers.get("Content-Length", 0))
+                downloaded = 0
+                block_size = 64 * 1024
+                while True:
+                    chunk = resp.read(block_size)
+                    if not chunk:
+                        break
+                    out_file.write(chunk)
+                    downloaded += len(chunk)
+                    report(downloaded // block_size, block_size, total)
         except Exception as exc:
             target.unlink(missing_ok=True)
             print(f"\n  failed: {exc}")

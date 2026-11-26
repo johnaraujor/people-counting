@@ -1,631 +1,2134 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
+
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>people-counting</title>
-<style>
-  :root {
-    --bg: #0d1117; --panel: #151b23; --panel-2: #1b232d; --border: #2a3540;
-    --text: #e6edf3; --muted: #8b98a5;
-    --accent: #5ee6a8; --accent-2: #5ac8fa; --zone: #ffab3c;
-    --danger: #ff6b6b;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-  a { color: var(--accent-2); }
-  header { padding: 26px 24px 18px; border-bottom: 1px solid var(--border);
-           display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
-  header h1 { margin: 0; font-size: 21px; letter-spacing: -0.2px; }
-  header h1 span { color: var(--accent); }
-  header p { margin: 0; color: var(--muted); font-size: 14px; }
-  #device-badge { margin-left: auto; font-size: 12.5px; color: var(--muted);
-                  border: 1px solid var(--border); padding: 4px 10px; border-radius: 999px; }
-  #device-badge.gpu { color: var(--accent); border-color: #2c5c46; }
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EdgeVision AI — People Analytics & Visão Computacional Local</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131923;
+      --panel-2: #1b2432;
+      --panel-3: #222d3d;
+      --border: #263344;
+      --border-hover: #3b4e68;
+      --text: #f0f4f8;
+      --muted: #8b9bb0;
+      --accent: #10b981;
+      --accent-glow: rgba(16, 185, 129, 0.2);
+      --accent-2: #38bdf8;
+      --accent-2-glow: rgba(56, 189, 248, 0.2);
+      --zone: #f59e0b;
+      --danger: #ef4444;
+      --purple: #a855f7;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+    }
 
-  main { max-width: 1400px; margin: 0 auto; padding: 22px;
-         display: grid; grid-template-columns: minmax(300px, 370px) 1fr; gap: 22px; align-items: start; }
-  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+    * {
+      box-sizing: border-box;
+    }
 
-  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
-  .card + .card { margin-top: 18px; }
-  h2 { margin: 0 0 13px; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.9px;
-       color: var(--muted); font-weight: 600; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 14.5px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
 
-  #drop { border: 1.5px dashed var(--border); border-radius: 10px; padding: 22px 16px;
-          text-align: center; cursor: pointer; background: var(--panel-2);
-          transition: border-color .15s, background .15s; }
-  #drop:hover, #drop.over { border-color: var(--accent); background: #1f2933; }
-  #drop strong { display: block; margin-bottom: 3px; }
-  #drop small { color: var(--muted); }
-  .samples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  .samples button, .chip {
-    background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
-    padding: 7px 12px; border-radius: 999px; cursor: pointer; font-size: 13px; }
-  .samples button:hover { border-color: var(--accent-2); }
-  .samples button.active { border-color: var(--accent); color: var(--accent); }
-  #source-info { margin-top: 12px; font-size: 13.5px; color: var(--accent-2); word-break: break-all; }
+    a {
+      color: var(--accent-2);
+      text-decoration: none;
+    }
 
-  .field { margin-bottom: 14px; }
-  .field label { display: flex; justify-content: space-between; align-items: baseline;
-                 font-size: 13px; color: var(--muted); margin-bottom: 6px; }
-  .field label b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
-  select, input[type=range] { width: 100%; }
-  select { background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
-           border-radius: 8px; padding: 8px 10px; font-size: 14px; }
-  input[type=range] { accent-color: var(--accent); }
-  .toggle { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin-bottom: 10px; cursor: pointer; }
-  .toggle input { accent-color: var(--accent); }
-  details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+    a:hover {
+      text-decoration: underline;
+    }
 
-  .btn { width: 100%; padding: 12px; border: 0; border-radius: 9px; cursor: pointer;
-         font-size: 15px; font-weight: 600; background: var(--accent); color: #06231a; }
-  .btn:disabled { opacity: .45; cursor: not-allowed; }
-  .btn.ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
-  .btn.small { width: auto; padding: 7px 13px; font-size: 13px; }
+    /* Header */
+    header {
+      padding: 20px 32px;
+      background: rgba(19, 25, 35, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
 
-  .canvas-wrap { position: relative; }
-  canvas { width: 100%; display: block; border-radius: 10px; background: #000;
-           touch-action: none; cursor: crosshair; }
-  .canvas-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
-  .hint { color: var(--muted); font-size: 13px; margin-top: 10px; }
-  .hint b { color: var(--text); }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
 
-  #placeholder { color: var(--muted); text-align: center; padding: 70px 20px; }
-  #placeholder svg { opacity: .3; margin-bottom: 12px; }
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #10b981 0%, #38bdf8 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+    }
 
-  .bar { height: 8px; background: var(--panel-2); border-radius: 999px; overflow: hidden; }
-  .bar div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2));
-             width: 0; transition: width .35s ease; }
-  .bar.indeterminate div { width: 40% !important; animation: slide 1.2s ease-in-out infinite; }
-  @keyframes slide { 0% { margin-left: -40%; } 100% { margin-left: 100%; } }
-  .status { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; margin-bottom: 10px; }
-  .status .muted { color: var(--muted); font-variant-numeric: tabular-nums; }
+    .brand-logo svg {
+      width: 22px;
+      height: 22px;
+      stroke: #061e16;
+    }
 
-  .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
-  .tabs button { background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
-                 padding: 7px 14px; border-radius: 8px; cursor: pointer; font-size: 13.5px; }
-  .tabs button.active { color: var(--text); border-color: var(--accent); }
-  video, #heat-img { width: 100%; border-radius: 10px; background: #000; display: block; }
+    .brand-text h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
 
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 11px; margin-top: 16px; }
-  .stat { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; }
-  .stat span { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 3px; }
-  .stat b { font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .stat b.in { color: var(--accent); }
-  .stat b.out { color: var(--accent-2); }
-  .stat b.zone { color: var(--zone); }
-  .downloads { display: flex; gap: 9px; margin-top: 16px; flex-wrap: wrap; }
-  .downloads a { text-decoration: none; background: var(--panel-2); border: 1px solid var(--border);
-                 color: var(--text); padding: 8px 13px; border-radius: 8px; font-size: 13.5px; }
-  .downloads a:hover { border-color: var(--accent-2); }
-  .note { margin-top: 15px; padding: 12px 14px; border-radius: 9px; font-size: 13.5px;
-          background: #17231d; border: 1px solid #2c4a3b; color: #bfe6d3; }
-  .error { background: #2a1618; border: 1px solid #5a2a2e; color: #ffc9c9;
-           padding: 14px; border-radius: 9px; font-size: 14px; }
-  .hidden { display: none !important; }
-</style>
+    .brand-text h1 span {
+      color: var(--accent);
+    }
+
+    .badge-tag {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .brand-text p {
+      margin: 2px 0 0;
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    #device-badge {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 6px 14px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    #device-badge::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+
+    #device-badge.active::before {
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    /* Layout */
+    main {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 26px 24px 60px;
+      display: grid;
+      grid-template-columns: minmax(320px, 400px) 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 1040px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Cards */
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+
+    .card+.card {
+      margin-top: 20px;
+    }
+
+    h2.card-title {
+      margin: 0 0 16px;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--muted);
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Upload & Samples */
+    #drop {
+      border: 1.5px dashed var(--border);
+      border-radius: var(--radius-md);
+      padding: 28px 18px;
+      text-align: center;
+      cursor: pointer;
+      background: var(--panel-2);
+      transition: all .2s ease;
+    }
+
+    #drop:hover,
+    #drop.over {
+      border-color: var(--accent);
+      background: var(--panel-3);
+      box-shadow: 0 0 16px var(--accent-glow);
+    }
+
+    #drop svg {
+      width: 36px;
+      height: 36px;
+      stroke: var(--muted);
+      margin-bottom: 8px;
+      transition: stroke .2s;
+    }
+
+    #drop:hover svg {
+      stroke: var(--accent);
+    }
+
+    #drop strong {
+      display: block;
+      font-size: 14.5px;
+      margin-bottom: 4px;
+      color: var(--text);
+    }
+
+    #drop small {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .samples {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .samples-title {
+      width: 100%;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 2px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .samples button,
+    .chip {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 500;
+      transition: all .15s;
+    }
+
+    .samples button:hover {
+      border-color: var(--accent-2);
+      background: var(--panel-3);
+    }
+
+    .samples button.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(16, 185, 129, 0.1);
+      font-weight: 600;
+    }
+
+    #source-info {
+      margin-top: 14px;
+      padding: 10px 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      color: var(--accent-2);
+      word-break: break-all;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #source-info:empty {
+      display: none;
+    }
+
+    /* Controls & Inputs */
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+
+    .field label b {
+      color: var(--text);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    select,
+    input[type=range] {
+      width: 100%;
+    }
+
+    select {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color .15s;
+    }
+
+    select:focus {
+      border-color: var(--accent);
+    }
+
+    input[type=range] {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .toggle-group {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      margin-bottom: 16px;
+    }
+
+    .toggle {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13.5px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle:last-child {
+      margin-bottom: 0;
+    }
+
+    .toggle input[type=checkbox] {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    details {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      margin-bottom: 18px;
+    }
+
+    details summary {
+      cursor: pointer;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      user-select: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    details summary::after {
+      content: "▼";
+      font-size: 10px;
+      color: var(--muted);
+      transition: transform .2s;
+    }
+
+    details[open] summary::after {
+      transform: rotate(180deg);
+    }
+
+    details[open] summary {
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+
+    /* Buttons */
+    .btn {
+      width: 100%;
+      padding: 13px 18px;
+      border: 0;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 14.5px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
+      transition: all .15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.4);
+      filter: brightness(1.08);
+    }
+
+    .btn:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: none;
+    }
+
+    .btn.ghost {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      box-shadow: none;
+    }
+
+    .btn.ghost:hover:not(:disabled) {
+      background: var(--panel-3);
+      border-color: var(--border-hover);
+      filter: none;
+    }
+
+    .btn.danger {
+      background: var(--danger);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.3);
+    }
+
+    .btn.small {
+      width: auto;
+      padding: 7px 14px;
+      font-size: 12.5px;
+      border-radius: var(--radius-sm);
+    }
+
+    /* Canvas & Tools */
+    .canvas-wrap {
+      position: relative;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #000;
+    }
+
+    canvas {
+      width: 100%;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .canvas-tools {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 14px;
+      padding: 10px 14px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 12.5px;
+      margin-top: 12px;
+      line-height: 1.6;
+      padding: 10px 12px;
+      background: rgba(56, 189, 248, 0.05);
+      border-left: 3px solid var(--accent-2);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    }
+
+    .hint b {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* Placeholder */
+    #placeholder {
+      color: var(--muted);
+      text-align: center;
+      padding: 90px 24px;
+      background: var(--panel-2);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    #placeholder svg {
+      opacity: .35;
+      margin-bottom: 14px;
+      stroke: var(--muted);
+    }
+
+    #placeholder strong {
+      display: block;
+      font-size: 16px;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+
+    /* Progress & Status */
+    .bar {
+      height: 10px;
+      background: var(--panel-2);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .bar div {
+      height: 100%;
+      background: linear-gradient(90deg, #10b981, #38bdf8);
+      width: 0;
+      transition: width .35s ease;
+      border-radius: 999px;
+    }
+
+    .bar.indeterminate div {
+      width: 40% !important;
+      animation: slide 1.2s ease-in-out infinite;
+    }
+
+    @keyframes slide {
+      0% {
+        margin-left: -40%;
+      }
+
+      100% {
+        margin-left: 100%;
+      }
+    }
+
+    .status {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+
+    .status span strong {
+      color: var(--accent);
+    }
+
+    .status .muted {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      font-weight: 500;
+    }
+
+    /* Subtabs de Origem */
+    .source-tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 14px;
+      background: var(--panel-2);
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+    }
+    .source-tab-btn {
+      flex: 1;
+      padding: 7px 12px;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .source-tab-btn.active {
+      background: var(--panel-3);
+      color: var(--text);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+    }
+    .stream-input-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .stream-input-wrap input[type=text] {
+      width: 100%;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 13.5px;
+      outline: none;
+    }
+    .stream-input-wrap input[type=text]:focus {
+      border-color: var(--accent);
+    }
+    .stream-guide {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 10px;
+      line-height: 1.5;
+      background: rgba(255, 255, 255, 0.02);
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px dashed var(--border);
+    }
+    .stream-guide code {
+      color: var(--accent-2);
+      font-size: 11px;
+    }
+
+    /* Stream em Tempo Real & Monitor CCTV */
+    .live-stream-wrap {
+      position: relative;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: radial-gradient(circle at center, #0f172a 0%, #030712 100%);
+      margin-bottom: 16px;
+      box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.04);
+    }
+
+    .live-stream-wrap::before,
+    .live-stream-wrap::after {
+      content: "";
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      z-index: 12;
+      pointer-events: none;
+    }
+
+    .live-stream-wrap::before {
+      top: 6px;
+      left: 6px;
+      border-top: 2px solid var(--accent-2);
+      border-left: 2px solid var(--accent-2);
+    }
+
+    .live-stream-wrap::after {
+      bottom: 6px;
+      right: 6px;
+      border-bottom: 2px solid var(--accent-2);
+      border-right: 2px solid var(--accent-2);
+    }
+
+    .live-stream-header {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+      pointer-events: none;
+      gap: 10px;
+    }
+
+    .live-stream-meta-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .live-badge {
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+    }
+
+    .live-cam-name {
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      color: #e2e8f0;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      max-width: 260px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ef4444;
+      box-shadow: 0 0 10px #ef4444;
+      animation: live-pulse 1.4s ease-in-out infinite;
+    }
+
+    .pulse-dot-green {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
+      animation: live-pulse 1.6s ease-in-out infinite;
+    }
+
+    @keyframes live-pulse {
+      0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+      50% {
+        opacity: 0.35;
+        transform: scale(0.85);
+      }
+    }
+
+    .live-stats-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .live-pill {
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+
+    .live-pill.timestamp {
+      color: var(--accent-2);
+      border-color: rgba(56, 189, 248, 0.3);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .live-pill.ai-model {
+      color: #cbd5e1;
+      border-color: rgba(148, 163, 184, 0.25);
+    }
+
+    #live-stream {
+      width: 100%;
+      min-height: 400px;
+      display: block;
+      background: #020617;
+      object-fit: contain;
+    }
+
+    .live-stream-footer {
+      position: absolute;
+      bottom: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+      pointer-events: none;
+      font-size: 11px;
+      color: var(--muted);
+      background: linear-gradient(180deg, transparent 0%, rgba(3, 7, 18, 0.8) 100%);
+      padding-top: 16px;
+    }
+
+    /* Painel de Métricas de Pessoas Abaixo do Vídeo */
+    .live-analytics-panel {
+      background: linear-gradient(180deg, rgba(27, 36, 50, 0.85) 0%, rgba(19, 25, 35, 0.95) 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+
+    .live-analytics-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .live-analytics-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .live-analytics-title svg {
+      stroke: var(--accent);
+    }
+
+    .live-engine-tag {
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: var(--accent);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .live-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+    }
+
+    .live-kpi-card {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 15px;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.2s ease;
+    }
+
+    .live-kpi-card:hover {
+      border-color: var(--border-hover);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.3);
+    }
+
+    .live-kpi-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--border);
+    }
+
+    .live-kpi-card.present::before {
+      background: linear-gradient(90deg, #10b981, #059669);
+    }
+
+    .live-kpi-card.in::before {
+      background: linear-gradient(90deg, #34d399, #10b981);
+    }
+
+    .live-kpi-card.out::before {
+      background: linear-gradient(90deg, #38bdf8, #0284c7);
+    }
+
+    .live-kpi-card.net::before {
+      background: linear-gradient(90deg, #c084fc, #9333ea);
+    }
+
+    .live-kpi-card.unique::before {
+      background: linear-gradient(90deg, #fbbf24, #d97706);
+    }
+
+    .live-kpi-card.fps::before {
+      background: linear-gradient(90deg, #22d3ee, #0891b2);
+    }
+
+    .live-kpi-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .live-kpi-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+    }
+
+    .live-kpi-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.05);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .live-kpi-icon svg {
+      width: 14px;
+      height: 14px;
+      stroke: var(--muted);
+    }
+
+    .live-kpi-icon.in svg { stroke: #34d399; }
+    .live-kpi-icon.out svg { stroke: #38bdf8; }
+    .live-kpi-icon.net svg { stroke: #c084fc; }
+    .live-kpi-icon.unique svg { stroke: #fbbf24; }
+    .live-kpi-icon.fps svg { stroke: #22d3ee; }
+
+    .live-kpi-val {
+      font-size: 27px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      font-variant-numeric: tabular-nums;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: #f8fafc;
+      line-height: 1.1;
+      margin-bottom: 4px;
+    }
+
+    .live-kpi-val.in { color: #34d399; }
+    .live-kpi-val.out { color: #38bdf8; }
+    .live-kpi-val.net { color: #c084fc; }
+    .live-kpi-val.unique { color: #fbbf24; }
+    .live-kpi-val.fps { color: #22d3ee; font-size: 21px; }
+
+    .live-kpi-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .live-event-feed {
+      margin-top: 14px;
+      background: rgba(11, 15, 23, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+    }
+
+    .event-feed-badge {
+      font-size: 9.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent-2);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .event-feed-text {
+      color: #cbd5e1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .btn.danger-hover:hover {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+
+    /* Results & KPIs */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .tabs button {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 13.5px;
+      font-weight: 600;
+      transition: all .15s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tabs button:hover {
+      color: var(--text);
+      border-color: var(--border-hover);
+    }
+
+    .tabs button.active {
+      color: #ffffff;
+      background: var(--panel-3);
+      border-color: var(--accent);
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+
+    video,
+    #heat-img {
+      width: 100%;
+      border-radius: var(--radius-md);
+      background: #000;
+      display: block;
+      border: 1px solid var(--border);
+    }
+
+    /* Grid of KPIs */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .stat-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stat-card::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--border);
+    }
+
+    .stat-card.in::after {
+      background: var(--accent);
+    }
+
+    .stat-card.out::after {
+      background: var(--accent-2);
+    }
+
+    .stat-card.net::after {
+      background: var(--purple);
+    }
+
+    .stat-card.unique::after {
+      background: #eab308;
+    }
+
+    .stat-card.peak::after {
+      background: #f97316;
+    }
+
+    .stat-card.speed::after {
+      background: #06b6d4;
+    }
+
+    .stat-card span {
+      display: block;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    .stat-card b {
+      font-size: 24px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.5px;
+    }
+
+    .stat-card b.in {
+      color: var(--accent);
+    }
+
+    .stat-card b.out {
+      color: var(--accent-2);
+    }
+
+    .stat-card b.net {
+      color: var(--purple);
+    }
+
+    .downloads {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+      flex-wrap: wrap;
+    }
+
+    .downloads a {
+      text-decoration: none;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 600;
+      transition: all .15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .downloads a:hover {
+      border-color: var(--accent-2);
+      background: var(--panel-3);
+    }
+
+    .note-box {
+      margin-top: 18px;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      line-height: 1.6;
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      color: #a7f3d0;
+    }
+
+    .zone-box {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      line-height: 1.6;
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      color: #fde68a;
+    }
+
+    .error {
+      background: #2a1618;
+      border: 1px solid #5a2a2e;
+      color: #fca5a5;
+      padding: 16px;
+      border-radius: var(--radius-md);
+      font-size: 13.5px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
 </head>
+
 <body>
 
-<header>
-  <h1>people<span>-</span>counting</h1>
-  <p>Place a line on the frame, get in/out counts, zone dwell time and a footfall heatmap.</p>
-  <span id="device-badge">checking device…</span>
-</header>
-
-<main>
-  <section>
-    <div class="card">
-      <h2>1 · Video</h2>
-      <div id="drop">
-        <strong>Drop a video here</strong>
-        <small>or click to browse — mp4, mov, avi, mkv, webm</small>
-      </div>
-      <input type="file" id="file" accept="video/*" class="hidden">
-      <div class="samples" id="samples"></div>
-      <div id="source-info"></div>
-    </div>
-
-    <div class="card" id="settings-card">
-      <h2>2 · Settings</h2>
-
-      <label class="toggle"><input type="checkbox" id="count" checked> Count line crossings</label>
-      <label class="toggle"><input type="checkbox" id="flip"> Swap in/out direction</label>
-      <label class="toggle"><input type="checkbox" id="heatmap" checked> Build footfall heatmap</label>
-      <label class="toggle"><input type="checkbox" id="trails" checked> Draw motion trails</label>
-
-      <details>
-        <summary>Advanced</summary>
-        <div class="field">
-          <label for="model">Model</label>
-          <select id="model">
-            <option value="yolo11n.pt">YOLO11n — fastest</option>
-            <option value="yolo11s.pt">YOLO11s — more accurate</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="tracker">Tracker</label>
-          <select id="tracker">
-            <option value="bytetrack.yaml">ByteTrack — fast</option>
-            <option value="botsort.yaml">BoT-SORT — better through occlusions</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="device">Device</label>
-          <select id="device">
-            <option value="">Auto</option>
-            <option value="0">GPU</option>
-            <option value="cpu">CPU</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="conf">Confidence <b id="conf-v">0.30</b></label>
-          <input type="range" id="conf" min="5" max="90" value="30">
-        </div>
-        <div class="field">
-          <label for="imgsz">Inference size</label>
-          <select id="imgsz">
-            <option value="320">320 — fastest</option>
-            <option value="480">480</option>
-            <option value="640" selected>640 — default</option>
-            <option value="960">960</option>
-            <option value="1280">1280 — best for small/distant people</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="stride">Frame skip <b id="stride-v">every frame</b></label>
-          <input type="range" id="stride" min="1" max="5" value="1">
-        </div>
-        <div class="field">
-          <label for="limit">Process at most <b id="limit-v">whole video</b></label>
-          <input type="range" id="limit" min="0" max="120" step="10" value="0">
-        </div>
-      </details>
-
-      <button class="btn" id="run" disabled>Run counting</button>
-    </div>
-  </section>
-
-  <section>
-    <div class="card">
-      <h2 id="right-title">Result</h2>
-
-      <div id="placeholder">
-        <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-          <circle cx="9" cy="7" r="3"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/>
-          <path d="M16 3.1a3 3 0 0 1 0 7.8M22 21v-2a5 5 0 0 0-3.5-4.8"/>
+  <header>
+    <div class="brand">
+      <div class="brand-logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+          <circle cx="12" cy="12" r="3" />
         </svg>
-        <div>Pick a video to place the counting line.</div>
       </div>
-
-      <div id="editor" class="hidden">
-        <div class="canvas-wrap"><canvas id="canvas"></canvas></div>
-        <div class="canvas-tools">
-          <button class="btn ghost small" id="zone-btn">Draw zone</button>
-          <button class="btn ghost small" id="zone-clear">Clear zone</button>
-          <button class="btn ghost small" id="line-reset">Reset line</button>
-          <span class="chip" id="zone-state">no zone</span>
-        </div>
-        <div class="hint">
-          Drag the two <b>dots</b> to move the counting line. The arrow shows which way counts as
-          <b>in</b> — use <i>Swap in/out</i> if it points the wrong way. A zone is optional: it
-          reports how many people entered it, how busy it got and how long they stayed.
-        </div>
-      </div>
-
-      <div id="progress" class="hidden">
-        <div class="status">
-          <span id="stage">Queued</span>
-          <span class="muted" id="speed"></span>
-        </div>
-        <div class="bar" id="bar"><div></div></div>
-        <button class="btn ghost" id="cancel" style="margin-top:16px">Cancel</button>
-      </div>
-
-      <div id="failure" class="error hidden"></div>
-
-      <div id="result" class="hidden">
-        <div class="tabs">
-          <button id="tab-video" class="active">Video</button>
-          <button id="tab-heat">Heatmap</button>
-          <button id="tab-edit" style="margin-left:auto">← Adjust line &amp; rerun</button>
-        </div>
-        <video id="player" controls playsinline></video>
-        <img id="heat-img" class="hidden" alt="Footfall heatmap">
-        <div class="stats" id="stats"></div>
-        <div id="zone-report" class="note hidden"></div>
-        <div class="downloads">
-          <a id="dl-video" download>Download video</a>
-          <a id="dl-heat" download>Download heatmap</a>
-          <a id="dl-timeline" download>Occupancy CSV</a>
-          <a id="dl-csv" download>Tracks CSV</a>
-        </div>
-        <div class="note">
-          <b>Unique people</b> counts every id the tracker created, so occlusions and re-entries
-          inflate it. <b>In / out</b> is the number to trust — a crossing only counts when someone
-          actually passes between the two dots.
-        </div>
+      <div class="brand-text">
+        <h1>EdgeVision <span>AI</span> <span class="badge-tag">PoC Local</span></h1>
+        <p>Visão Computacional &amp; Análise de Fluxo de Pessoas (YOLO11 + ByteTrack)</p>
       </div>
     </div>
-  </section>
-</main>
+    <div class="header-actions">
+      <span id="device-badge">Verificando hardware…</span>
+    </div>
+  </header>
 
-<script>
-const $ = (id) => document.getElementById(id);
-const canvas = $('canvas'), ctx = canvas.getContext('2d');
+  <main>
+    <!-- Coluna da Esquerda: Configurações e Vídeo -->
+    <section>
+      <div class="card">
+        <h2 class="card-title">1 · Fonte de Vídeo</h2>
+        
+        <div class="source-tabs">
+          <button class="source-tab-btn active" id="tab-src-file">Arquivo / Amostra</button>
+          <button class="source-tab-btn" id="tab-src-stream">Câmera IP / Ao Vivo</button>
+        </div>
 
-let source = null;          // {id, width, height, fps, frames, duration, preview}
-let previewImg = null;
-let line = [0.05, 0.5, 0.95, 0.5];
-let zone = [];              // [[x,y], ...] normalized
-let zoneMode = false;
-let dragging = -1;          // 0 = first handle, 1 = second
-let pollTimer = null, currentJob = null;
+        <!-- Painel de Arquivo Local -->
+        <div id="pane-src-file">
+          <div id="drop">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <strong>Arraste um vídeo aqui</strong>
+            <small>ou clique para escolher do disco (MP4, AVI, MOV, MKV, WebM)</small>
+          </div>
+          <input type="file" id="file" accept="video/*" class="hidden">
 
-/* ---------- source selection ---------- */
-$('drop').addEventListener('click', () => $('file').click());
-$('drop').addEventListener('dragover', (e) => { e.preventDefault(); $('drop').classList.add('over'); });
-$('drop').addEventListener('dragleave', () => $('drop').classList.remove('over'));
-$('drop').addEventListener('drop', (e) => {
-  e.preventDefault(); $('drop').classList.remove('over');
-  if (e.dataTransfer.files.length) uploadFile(e.dataTransfer.files[0]);
-});
-$('file').addEventListener('change', (e) => { if (e.target.files.length) uploadFile(e.target.files[0]); });
+          <div class="samples" id="samples">
+            <span class="samples-title">Ou escolha um vídeo de demonstração:</span>
+          </div>
+        </div>
 
-async function uploadFile(file) {
-  const form = new FormData();
-  form.append('file', file);
-  $('source-info').textContent = `Uploading ${file.name}…`;
-  await registerSource(form);
-}
+        <!-- Painel de Câmera IP / Stream ao Vivo -->
+        <div id="pane-src-stream" class="hidden">
+          <div class="stream-input-wrap">
+            <input type="text" id="stream-url" placeholder="Ex: rtsp://... ou http://... ou 0 para webcam">
+            <button class="btn ghost small" id="btn-connect-stream" style="width: 100%; font-weight: 700;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/>
+              </svg>
+              Conectar Câmera / Stream
+            </button>
+          </div>
 
-async function useSample(name, button) {
-  document.querySelectorAll('.samples button').forEach(b => b.classList.remove('active'));
-  button.classList.add('active');
-  const form = new FormData();
-  form.append('sample', name);
-  $('source-info').textContent = `Loading ${name}…`;
-  await registerSource(form);
-}
+          <div class="samples" id="cameras" style="margin-top: 14px;">
+            <span class="samples-title">Câmeras de Teste na Internet:</span>
+          </div>
 
-async function registerSource(form) {
-  $('run').disabled = true;
-  try {
-    const res = await fetch('/api/sources', { method: 'POST', body: form });
-    const body = await res.json();
-    if (!res.ok) throw new Error(body.detail || 'Could not read that video');
-    source = body;
-    $('source-info').textContent =
-      `${body.name} · ${body.width}×${body.height} · ${body.duration}s · ${body.frames} frames`;
-    line = [0.05, 0.5, 0.95, 0.5];
-    zone = []; zoneMode = false; updateZoneState();
-    await loadPreview();
-    showOnly('editor');
-    $('right-title').textContent = 'Place the counting line';
-    $('run').disabled = false;
-  } catch (err) {
-    $('source-info').textContent = '';
-    show('failure', err.message);
-  }
-}
+          <div class="stream-guide">
+            <strong>Exemplos de conexão:</strong><br>
+            • Webcam USB do PC: digite <code>0</code><br>
+            • Celular Android (App IP Webcam): <code>http://192.168.1.X:8080/video</code><br>
+            • Intelbras/Dahua: <code>rtsp://admin:senha@IP:554/cam/realmonitor?channel=1&subtype=0</code><br>
+            • Hikvision: <code>rtsp://admin:senha@IP:554/Streaming/Channels/101</code>
+          </div>
+        </div>
 
-function loadPreview() {
-  return new Promise((resolve) => {
-    previewImg = new Image();
-    previewImg.onload = () => { resizeCanvas(); resolve(); };
-    previewImg.onerror = () => resolve();
-    previewImg.src = source.preview + '?t=' + Date.now();
-  });
-}
+        <div id="source-info"></div>
+      </div>
 
-/* ---------- canvas ---------- */
-function resizeCanvas() {
-  if (!previewImg) return;
-  const width = canvas.clientWidth || 800;
-  canvas.width = width;
-  canvas.height = Math.round(width * source.height / source.width);
-  draw();
-}
-window.addEventListener('resize', resizeCanvas);
+      <div class="card" id="settings-card">
+        <h2 class="card-title">2 · Parâmetros de Análise</h2>
 
-function toCanvas(nx, ny) { return [nx * canvas.width, ny * canvas.height]; }
-function toNorm(cx, cy) {
-  return [Math.min(1, Math.max(0, cx / canvas.width)), Math.min(1, Math.max(0, cy / canvas.height))];
-}
+        <div class="toggle-group">
+          <label class="toggle">
+            <input type="checkbox" id="count" checked>
+            <span>Contabilizar cruzamentos da linha virtual</span>
+          </label>
+          <label class="toggle">
+            <input type="checkbox" id="flip">
+            <span>Inverter sentido de Entrada / Saída</span>
+          </label>
+          <label class="toggle">
+            <input type="checkbox" id="heatmap" checked>
+            <span>Gerar mapa de calor de tráfego (Footfall Heatmap)</span>
+          </label>
+          <label class="toggle">
+            <input type="checkbox" id="trails" checked>
+            <span>Exibir rastros de movimento (Motion Trails)</span>
+          </label>
+        </div>
 
-function draw() {
-  if (!previewImg) return;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(previewImg, 0, 0, canvas.width, canvas.height);
+        <details>
+          <summary>Configurações Avançadas de IA</summary>
 
-  if (zone.length >= 2) {
-    ctx.beginPath();
-    zone.forEach(([x, y], i) => {
-      const [cx, cy] = toCanvas(x, y);
-      i ? ctx.lineTo(cx, cy) : ctx.moveTo(cx, cy);
+          <div class="field">
+            <label for="model">Modelo Detector</label>
+            <select id="model">
+              <option value="yolo11n.pt" selected>YOLO11n — Nano (Mais veloz / Ideal para CPU)</option>
+              <option value="yolo11s.pt">YOLO11s — Small (Maior precisão para cenas densas)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="tracker">Algoritmo de Rastreamento (Tracker)</label>
+            <select id="tracker">
+              <option value="bytetrack.yaml" selected>ByteTrack — Rápido e estável (Padrão)</option>
+              <option value="botsort.yaml">BoT-SORT — Robusto contra oclusões frequentes</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="device">Dispositivo de Inferência</label>
+            <select id="device">
+              <option value="">Automático</option>
+              <option value="cpu" selected>CPU Local</option>
+              <option value="0">GPU (NVIDIA CUDA)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="conf">Limiar de Confiança <b id="conf-v">0.30</b></label>
+            <input type="range" id="conf" min="5" max="90" value="30">
+          </div>
+
+          <div class="field">
+            <label for="imgsz">Resolução de Inferência</label>
+            <select id="imgsz">
+              <option value="320">320px — Mais rápido</option>
+              <option value="480">480px</option>
+              <option value="640" selected>640px — Recomendado (Padrão)</option>
+              <option value="960">960px</option>
+              <option value="1280">1280px — Para pessoas muito distantes</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="stride">Salto de Frames (Frame Skip) <b id="stride-v">Todos os frames</b></label>
+            <input type="range" id="stride" min="1" max="5" value="1">
+          </div>
+
+          <div class="field">
+            <label for="limit">Limite de Processamento <b id="limit-v">Vídeo completo</b></label>
+            <input type="range" id="limit" min="0" max="180" step="10" value="0">
+          </div>
+        </details>
+
+        <button class="btn" id="run" disabled>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="5 3 19 12 5 21 5 3" />
+          </svg>
+          Iniciar Processamento
+        </button>
+      </div>
+    </section>
+
+    <!-- Coluna da Direita: Visualização, Canvas e Resultados -->
+    <section>
+      <div class="card">
+        <h2 class="card-title" id="right-title">Painel de Visualização</h2>
+
+        <!-- Estado Inicial Vazio -->
+        <div id="placeholder">
+          <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
+            <circle cx="9" cy="7" r="3" />
+            <path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2" />
+            <path d="M16 3.1a3 3 0 0 1 0 7.8M22 21v-2a5 5 0 0 0-3.5-4.8" />
+          </svg>
+          <strong>Selecione ou envie um vídeo</strong>
+          <div>O primeiro frame será carregado aqui para você posicionar a linha de contagem.</div>
+        </div>
+
+        <!-- Editor de Linha e Zonas -->
+        <div id="editor" class="hidden">
+          <div class="canvas-wrap">
+            <canvas id="canvas"></canvas>
+          </div>
+          <div class="canvas-tools">
+            <button class="btn ghost small" id="zone-btn">Desenhar Zona</button>
+            <button class="btn ghost small" id="zone-clear">Limpar Zona</button>
+            <button class="btn ghost small" id="line-reset">Centralizar Linha</button>
+            <span class="chip" id="zone-state">Nenhuma zona definida</span>
+          </div>
+          <div class="hint">
+            Arraste os dois <b>círculos azuis</b> para posicionar a linha virtual de corte. A seta indica a direção
+            considerada como <b>ENTRADA</b> (use <i>Inverter sentido</i> se necessário).<br>
+            A contagem mede o ponto de contato do <b>chão/pés</b> da pessoa com a linha, eliminando falsos cruzamentos.
+          </div>
+        </div>
+
+        <!-- Visualização em Tempo Real e Progresso -->
+        <div id="progress" class="hidden">
+          <div class="live-stream-wrap">
+            <div class="live-stream-header">
+              <div class="live-stream-meta-left">
+                <div class="live-badge">
+                  <span class="pulse-dot"></span>
+                  <span id="live-feed-badge-text">STREAM AO VIVO</span>
+                </div>
+                <span class="live-cam-name" id="live-cam-name">Câmera Principal</span>
+              </div>
+              <div class="live-stats-bar">
+                <span class="live-pill timestamp" id="live-clock">--:--:--</span>
+                <span class="live-pill ai-model">YOLO11 + ByteTrack</span>
+              </div>
+            </div>
+            <img id="live-stream" alt="Processamento em tempo real">
+            <div class="live-stream-footer">
+              <span id="live-stream-resolution">HD 1080p</span>
+              <span id="live-stream-status">Processando Inferência Local</span>
+            </div>
+          </div>
+
+          <!-- PAINEL DE INFORMAÇÕES DE PESSOAS EM BAIXO DO VÍDEO -->
+          <div class="live-analytics-panel">
+            <div class="live-analytics-header">
+              <div class="live-analytics-title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                <span>Métricas de Fluxo em Tempo Real</span>
+              </div>
+              <div class="live-engine-tag">
+                <span class="pulse-dot-green"></span>
+                <span>IA Ativa no Dispositivo</span>
+              </div>
+            </div>
+
+            <div class="live-kpi-grid">
+              <!-- Card 1: Pessoas na Cena -->
+              <div class="live-kpi-card present">
+                <div class="live-kpi-top">
+                  <span class="live-kpi-label">Pessoas na Cena</span>
+                  <div class="live-kpi-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  </div>
+                </div>
+                <div class="live-kpi-val" id="live-card-present">0</div>
+                <div class="live-kpi-sub">Ocupação no frame atual</div>
+              </div>
+
+              <!-- Card 2: Entradas -->
+              <div class="live-kpi-card in">
+                <div class="live-kpi-top">
+                  <span class="live-kpi-label">Entradas (In)</span>
+                  <div class="live-kpi-icon in">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                      <line x1="12" y1="5" x2="12" y2="19" />
+                      <polyline points="19 12 12 19 5 12" />
+                    </svg>
+                  </div>
+                </div>
+                <div class="live-kpi-val in" id="live-card-in">0</div>
+                <div class="live-kpi-sub">Cruzamentos p/ dentro</div>
+              </div>
+
+              <!-- Card 3: Saídas -->
+              <div class="live-kpi-card out">
+                <div class="live-kpi-top">
+                  <span class="live-kpi-label">Saídas (Out)</span>
+                  <div class="live-kpi-icon out">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                      <line x1="12" y1="19" x2="12" y2="5" />
+                      <polyline points="5 12 12 5 19 12" />
+                    </svg>
+                  </div>
+                </div>
+                <div class="live-kpi-val out" id="live-card-out">0</div>
+                <div class="live-kpi-sub">Cruzamentos p/ fora</div>
+              </div>
+
+              <!-- Card 4: Saldo Líquido -->
+              <div class="live-kpi-card net">
+                <div class="live-kpi-top">
+                  <span class="live-kpi-label">Saldo Líquido</span>
+                  <div class="live-kpi-icon net">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
+                      <polyline points="17 6 23 6 23 12" />
+                    </svg>
+                  </div>
+                </div>
+                <div class="live-kpi-val net" id="live-card-net">0</div>
+                <div class="live-kpi-sub">Balanço In − Out</div>
+              </div>
+
+              <!-- Card 5: Pessoas Únicas -->
+              <div class="live-kpi-card unique">
+                <div class="live-kpi-top">
+                  <span class="live-kpi-label">Pessoas Únicas</span>
+                  <div class="live-kpi-icon unique">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                      <circle cx="12" cy="7" r="4" />
+                    </svg>
+                  </div>
+                </div>
+                <div class="live-kpi-val unique" id="live-card-unique">0</div>
+                <div class="live-kpi-sub">Total de IDs rastreados</div>
+              </div>
+
+              <!-- Card 6: Taxa FPS -->
+              <div class="live-kpi-card fps">
+                <div class="live-kpi-top">
+                  <span class="live-kpi-label">Velocidade</span>
+                  <div class="live-kpi-icon fps">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10" />
+                      <polyline points="12 6 12 12 16 14" />
+                    </svg>
+                  </div>
+                </div>
+                <div class="live-kpi-val fps" id="live-card-fps">0.0 FPS</div>
+                <div class="live-kpi-sub">Taxa de inferência</div>
+              </div>
+            </div>
+
+            <!-- Mini feed de eventos de detecção -->
+            <div class="live-event-feed" id="live-event-feed">
+              <span class="event-feed-badge">TELEMETRIA</span>
+              <span class="event-feed-text" id="live-event-text">Iniciando análise de visão computacional…</span>
+            </div>
+          </div>
+
+          <div class="status" style="margin-top: 16px;">
+            <span id="stage">Iniciando análise…</span>
+            <span class="muted" id="speed"></span>
+          </div>
+          <div class="bar" id="bar">
+            <div></div>
+          </div>
+          <button class="btn ghost danger-hover" id="cancel" style="margin-top: 16px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+            </svg>
+            Interromper Processamento
+          </button>
+        </div>
+
+        <!-- Caixa de Erro -->
+        <div id="failure" class="error hidden"></div>
+
+        <!-- Painel Completo de Resultados -->
+        <div id="result" class="hidden">
+          <div class="tabs">
+            <button id="tab-video" class="active">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="5 3 19 12 5 21 5 3" />
+              </svg>
+              Vídeo com Rastreamento
+            </button>
+            <button id="tab-heat">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+              </svg>
+              Mapa de Calor (Heatmap)
+            </button>
+            <button id="tab-edit" style="margin-left: auto;">
+              ← Reajustar Linha &amp; Reprocessar
+            </button>
+          </div>
+
+          <video id="player" controls playsinline></video>
+          <img id="heat-img" class="hidden" alt="Mapa de Calor de Fluxo">
+
+          <!-- Grid de Indicadores Principais (KPIs) -->
+          <div class="stats-grid" id="stats"></div>
+
+          <!-- Relatório de Zona de Interesse -->
+          <div id="zone-report" class="zone-box hidden"></div>
+
+          <!-- Botões de Exportação -->
+          <div class="downloads">
+            <a id="dl-video" download>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              Baixar Vídeo (MP4)
+            </a>
+            <a id="dl-heat" download>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              Baixar Heatmap (JPG)
+            </a>
+            <a id="dl-timeline" download>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              Exportar Ocupação (CSV)
+            </a>
+            <a id="dl-csv" download>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              Exportar Trajetórias (CSV)
+            </a>
+          </div>
+
+          <div class="note-box">
+            <strong>Processamento 100% Local &amp; Privacidade:</strong> Nenhum dado biométrico ou frame de vídeo
+            trafega para a nuvem. A contagem de <i>Entradas e Saídas</i> reflete cruzamentos efetivos da linha vetorial,
+            garantindo precisão contra oclusões pontuais.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const canvas = $('canvas'), ctx = canvas.getContext('2d');
+
+    let source = null;          // {id, width, height, fps, frames, duration, preview}
+    let previewImg = null;
+    let line = [0.05, 0.5, 0.95, 0.5];
+    let zone = [];              // [[x,y], ...]
+    let zoneMode = false;
+    let dragging = -1;
+    let pollTimer = null, currentJob = null;
+
+    /* ---------- Abas de Origem (Arquivo vs Stream) ---------- */
+    $('tab-src-file').onclick = () => {
+      $('tab-src-file').classList.add('active');
+      $('tab-src-stream').classList.remove('active');
+      $('pane-src-file').classList.remove('hidden');
+      $('pane-src-stream').classList.add('hidden');
+    };
+    $('tab-src-stream').onclick = () => {
+      $('tab-src-stream').classList.add('active');
+      $('tab-src-file').classList.remove('active');
+      $('pane-src-stream').classList.remove('hidden');
+      $('pane-src-file').classList.add('hidden');
+    };
+
+    async function connectStream(url, name = '') {
+      if (!url) return;
+      const form = new FormData();
+      form.append('url', url);
+      if (name) form.append('name', name);
+      $('source-info').textContent = `Conectando ao stream ${name || url}…`;
+      await registerSource(form);
+    }
+
+    $('btn-connect-stream').onclick = () => {
+      const url = $('stream-url').value.trim();
+      if (!url) {
+        show('failure', 'Digite uma URL RTSP, HTTP, HLS ou 0 para a webcam local.');
+        return;
+      }
+      connectStream(url);
+    };
+
+    /* ---------- Seleção e Upload de Vídeo ---------- */
+    $('drop').addEventListener('click', () => $('file').click());
+    $('drop').addEventListener('dragover', (e) => { e.preventDefault(); $('drop').classList.add('over'); });
+    $('drop').addEventListener('dragleave', () => $('drop').classList.remove('over'));
+    $('drop').addEventListener('drop', (e) => {
+      e.preventDefault(); $('drop').classList.remove('over');
+      if (e.dataTransfer.files.length) uploadFile(e.dataTransfer.files[0]);
     });
-    if (zone.length >= 3) ctx.closePath();
-    ctx.fillStyle = 'rgba(255,171,60,0.22)';
-    ctx.strokeStyle = '#ffab3c';
-    ctx.lineWidth = 2;
-    if (zone.length >= 3) ctx.fill();
-    ctx.stroke();
-  }
-  zone.forEach(([x, y]) => {
-    const [cx, cy] = toCanvas(x, y);
-    ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffab3c'; ctx.fill();
-    ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.stroke();
-  });
+    $('file').addEventListener('change', (e) => { if (e.target.files.length) uploadFile(e.target.files[0]); });
 
-  if ($('count').checked) {
-    const [ax, ay] = toCanvas(line[0], line[1]);
-    const [bx, by] = toCanvas(line[2], line[3]);
+    async function uploadFile(file) {
+      const form = new FormData();
+      form.append('file', file);
+      $('source-info').textContent = `Carregando arquivo ${file.name}…`;
+      await registerSource(form);
+    }
 
-    ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = 7;
-    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
-    ctx.strokeStyle = '#5ac8fa'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+    async function useSample(name, button) {
+      document.querySelectorAll('.samples button').forEach(b => b.classList.remove('active'));
+      button.classList.add('active');
+      const form = new FormData();
+      form.append('sample', name);
+      $('source-info').textContent = `Carregando amostra ${name}…`;
+      await registerSource(form);
+    }
 
-    // Arrow showing the "in" direction: right-hand normal of A->B, flipped on request.
-    const dx = bx - ax, dy = by - ay;
-    const len = Math.hypot(dx, dy) || 1;
-    let nx = -dy / len, ny = dx / len;
-    if ($('flip').checked) { nx = -nx; ny = -ny; }
-    const mx = (ax + bx) / 2, my = (ay + by) / 2;
-    const tx = mx + nx * 46, ty = my + ny * 46;
-    ctx.strokeStyle = '#5ac8fa'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(tx, ty); ctx.stroke();
-    const ang = Math.atan2(ty - my, tx - mx);
-    ctx.beginPath();
-    ctx.moveTo(tx, ty);
-    ctx.lineTo(tx - 11 * Math.cos(ang - 0.4), ty - 11 * Math.sin(ang - 0.4));
-    ctx.lineTo(tx - 11 * Math.cos(ang + 0.4), ty - 11 * Math.sin(ang + 0.4));
-    ctx.closePath(); ctx.fillStyle = '#5ac8fa'; ctx.fill();
-    ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#5ac8fa';
-    ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
-    ctx.strokeText('IN', tx + 7, ty + 4); ctx.fillText('IN', tx + 7, ty + 4);
+    async function registerSource(form) {
+      $('run').disabled = true;
+      try {
+        const res = await fetch('/api/sources', { method: 'POST', body: form });
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.detail || 'Não foi possível ler este arquivo de vídeo.');
+        source = body;
+        if (body.is_live) {
+          $('source-info').innerHTML = `<strong>Ao Vivo Conectado:</strong> ${body.name} &nbsp;·&nbsp; ${body.width}×${body.height}px &nbsp;·&nbsp; <span style="color:var(--accent)">Fluxo Contínuo</span>`;
+          $('right-title').textContent = 'Defina a Linha de Contagem (Câmera Ao Vivo)';
+        } else {
+          $('source-info').innerHTML = `<strong>Vídeo Carregado:</strong> ${body.name} &nbsp;·&nbsp; ${body.width}×${body.height}px &nbsp;·&nbsp; ${body.duration}s (${body.frames} frames)`;
+          $('right-title').textContent = 'Defina a Linha de Contagem';
+        }
+        line = [0.05, 0.5, 0.95, 0.5];
+        zone = []; zoneMode = false; updateZoneState();
+        await loadPreview();
+        showOnly('editor');
+        $('right-title').textContent = 'Defina a Linha de Contagem';
+        $('run').disabled = false;
+      } catch (err) {
+        $('source-info').textContent = '';
+        show('failure', err.message);
+      }
+    }
 
-    [[ax, ay], [bx, by]].forEach(([cx, cy]) => {
-      ctx.beginPath(); ctx.arc(cx, cy, 8, 0, Math.PI * 2);
-      ctx.fillStyle = '#5ac8fa'; ctx.fill();
-      ctx.strokeStyle = '#001018'; ctx.lineWidth = 2; ctx.stroke();
+    function loadPreview() {
+      return new Promise((resolve) => {
+        previewImg = new Image();
+        previewImg.onload = () => { resizeCanvas(); resolve(); };
+        previewImg.onerror = () => resolve();
+        previewImg.src = source.preview + '?t=' + Date.now();
+      });
+    }
+
+    /* ---------- Canvas Interativo ---------- */
+    function resizeCanvas() {
+      if (!previewImg) return;
+      const width = canvas.clientWidth || 800;
+      canvas.width = width;
+      canvas.height = Math.round(width * source.height / source.width);
+      draw();
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function toCanvas(nx, ny) { return [nx * canvas.width, ny * canvas.height]; }
+    function toNorm(cx, cy) {
+      return [Math.min(1, Math.max(0, cx / canvas.width)), Math.min(1, Math.max(0, cy / canvas.height))];
+    }
+
+    function draw() {
+      if (!previewImg) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(previewImg, 0, 0, canvas.width, canvas.height);
+
+      // Zona Poligonal
+      if (zone.length >= 2) {
+        ctx.beginPath();
+        zone.forEach(([x, y], i) => {
+          const [cx, cy] = toCanvas(x, y);
+          i ? ctx.lineTo(cx, cy) : ctx.moveTo(cx, cy);
+        });
+        if (zone.length >= 3) ctx.closePath();
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.25)';
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2.5;
+        if (zone.length >= 3) ctx.fill();
+        ctx.stroke();
+      }
+      zone.forEach(([x, y]) => {
+        const [cx, cy] = toCanvas(x, y);
+        ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+        ctx.fillStyle = '#f59e0b'; ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+      });
+
+      // Linha Virtual
+      if ($('count').checked) {
+        const [ax, ay] = toCanvas(line[0], line[1]);
+        const [bx, by] = toCanvas(line[2], line[3]);
+
+        // Linha de contorno escuro
+        ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+
+        // Linha frontal azul
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+
+        // Seta de direção de ENTRADA
+        const dx = bx - ax, dy = by - ay;
+        const len = Math.hypot(dx, dy) || 1;
+        let nx = -dy / len, ny = dx / len;
+        if ($('flip').checked) { nx = -nx; ny = -ny; }
+        const mx = (ax + bx) / 2, my = (ay + by) / 2;
+        const tx = mx + nx * 50, ty = my + ny * 50;
+
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(tx, ty); ctx.stroke();
+        const ang = Math.atan2(ty - my, tx - mx);
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(tx - 13 * Math.cos(ang - 0.45), ty - 13 * Math.sin(ang - 0.45));
+        ctx.lineTo(tx - 13 * Math.cos(ang + 0.45), ty - 13 * Math.sin(ang + 0.45));
+        ctx.closePath(); ctx.fillStyle = '#38bdf8'; ctx.fill();
+
+        ctx.font = 'bold 13px -apple-system, sans-serif';
+        ctx.strokeStyle = '#000000'; ctx.lineWidth = 4;
+        ctx.strokeText('ENTRADA', tx + 8, ty + 5);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText('ENTRADA', tx + 8, ty + 5);
+
+        // Pontos de ancoragem
+        [[ax, ay], [bx, by]].forEach(([cx, cy]) => {
+          ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+          ctx.fillStyle = '#38bdf8'; ctx.fill();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke();
+        });
+      }
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const cx = (e.clientX - rect.left) * canvas.width / rect.width;
+      const cy = (e.clientY - rect.top) * canvas.height / rect.height;
+
+      if (zoneMode) {
+        zone.push(toNorm(cx, cy));
+        updateZoneState();
+        draw();
+        return;
+      }
+      if (!$('count').checked) return;
+
+      const [ax, ay] = toCanvas(line[0], line[1]);
+      const [bx, by] = toCanvas(line[2], line[3]);
+      const da = Math.hypot(cx - ax, cy - ay), db = Math.hypot(cx - bx, cy - by);
+      if (da < 26 || db < 26) {
+        dragging = da <= db ? 0 : 1;
+        canvas.setPointerCapture(e.pointerId);
+      }
     });
-  }
-}
 
-canvas.addEventListener('pointerdown', (e) => {
-  const rect = canvas.getBoundingClientRect();
-  const cx = (e.clientX - rect.left) * canvas.width / rect.width;
-  const cy = (e.clientY - rect.top) * canvas.height / rect.height;
-
-  if (zoneMode) {
-    zone.push(toNorm(cx, cy));
-    updateZoneState();
-    draw();
-    return;
-  }
-  if (!$('count').checked) return;
-
-  const [ax, ay] = toCanvas(line[0], line[1]);
-  const [bx, by] = toCanvas(line[2], line[3]);
-  const da = Math.hypot(cx - ax, cy - ay), db = Math.hypot(cx - bx, cy - by);
-  if (da < 22 || db < 22) {
-    dragging = da <= db ? 0 : 1;
-    canvas.setPointerCapture(e.pointerId);
-  }
-});
-
-canvas.addEventListener('pointermove', (e) => {
-  if (dragging < 0) return;
-  const rect = canvas.getBoundingClientRect();
-  const cx = (e.clientX - rect.left) * canvas.width / rect.width;
-  const cy = (e.clientY - rect.top) * canvas.height / rect.height;
-  const [nx, ny] = toNorm(cx, cy);
-  line[dragging * 2] = nx;
-  line[dragging * 2 + 1] = ny;
-  draw();
-});
-
-canvas.addEventListener('pointerup', () => { dragging = -1; });
-canvas.addEventListener('pointercancel', () => { dragging = -1; });
-
-$('zone-btn').onclick = () => {
-  zoneMode = !zoneMode;
-  if (zoneMode) zone = [];
-  updateZoneState();
-  draw();
-};
-$('zone-clear').onclick = () => { zone = []; zoneMode = false; updateZoneState(); draw(); };
-$('line-reset').onclick = () => { line = [0.05, 0.5, 0.95, 0.5]; draw(); };
-
-function updateZoneState() {
-  $('zone-btn').textContent = zoneMode ? 'Finish zone' : 'Draw zone';
-  const el = $('zone-state');
-  if (zoneMode) el.textContent = `click to add points (${zone.length})`;
-  else if (zone.length >= 3) el.textContent = `zone with ${zone.length} points`;
-  else if (zone.length) el.textContent = `needs ${3 - zone.length} more point(s)`;
-  else el.textContent = 'no zone';
-}
-
-['count', 'flip'].forEach(id => $(id).addEventListener('change', draw));
-
-/* ---------- slider labels ---------- */
-$('conf').oninput = (e) => $('conf-v').textContent = (e.target.value / 100).toFixed(2);
-$('stride').oninput = (e) => $('stride-v').textContent =
-  e.target.value === '1' ? 'every frame' : `every ${e.target.value} frames`;
-$('limit').oninput = (e) => $('limit-v').textContent =
-  e.target.value === '0' ? 'whole video' : `${e.target.value} seconds`;
-
-/* ---------- bootstrap ---------- */
-fetch('/api/config').then(r => r.json()).then(cfg => {
-  const badge = $('device-badge');
-  badge.textContent = cfg.gpu ? `GPU · ${cfg.gpu_name}` : 'CPU only';
-  badge.classList.toggle('gpu', cfg.gpu);
-  if (!cfg.gpu) $('device').querySelector('option[value="0"]').disabled = true;
-
-  const box = $('samples');
-  if (!cfg.samples.length) return;
-  const hint = document.createElement('small');
-  hint.style.cssText = 'color:var(--muted);width:100%;font-size:13px';
-  hint.textContent = 'or try a sample:';
-  box.appendChild(hint);
-  cfg.samples.forEach(s => {
-    const b = document.createElement('button');
-    b.textContent = `${s.name} · ${s.size_mb} MB`;
-    b.onclick = () => useSample(s.name, b);
-    box.appendChild(b);
-  });
-}).catch(() => { $('device-badge').textContent = 'device unknown'; });
-
-/* ---------- run ---------- */
-$('run').onclick = async () => {
-  if (!source) { show('failure', 'Pick a video first.'); return; }
-  if (zone.length && zone.length < 3) {
-    show('failure', 'A zone needs at least 3 points — add more or clear it.');
-    return;
-  }
-
-  const payload = {
-    source_id: source.id,
-    model: $('model').value,
-    tracker: $('tracker').value,
-    device: $('device').value,
-    conf: Number(($('conf').value / 100).toFixed(2)),
-    imgsz: Number($('imgsz').value),
-    vid_stride: Number($('stride').value),
-    max_seconds: Number($('limit').value),
-    count_line: $('count').checked,
-    flip: $('flip').checked,
-    line: line.map(v => Number(v.toFixed(4))),
-    zone: zone.length >= 3 ? zone.map(p => p.map(v => Number(v.toFixed(4)))) : [],
-    trails: $('trails').checked,
-    heatmap: $('heatmap').checked,
-  };
-
-  setBusy(true);
-  showOnly('progress');
-  $('right-title').textContent = 'Counting';
-  $('stage').textContent = 'Starting'; $('speed').textContent = '';
-  $('bar').classList.add('indeterminate');
-
-  try {
-    const res = await fetch('/api/jobs', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+    canvas.addEventListener('pointermove', (e) => {
+      if (dragging < 0) return;
+      const rect = canvas.getBoundingClientRect();
+      const cx = (e.clientX - rect.left) * canvas.width / rect.width;
+      const cy = (e.clientY - rect.top) * canvas.height / rect.height;
+      const [nx, ny] = toNorm(cx, cy);
+      line[dragging * 2] = nx;
+      line[dragging * 2 + 1] = ny;
+      draw();
     });
-    const body = await res.json();
-    if (!res.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'Request rejected');
-    currentJob = body.job_id;
-    pollTimer = setInterval(poll, 1000);
-    poll();
-  } catch (err) {
-    setBusy(false);
-    show('failure', err.message);
-  }
-};
 
-$('cancel').onclick = async () => {
-  if (!currentJob) return;
-  $('cancel').disabled = true;
-  $('stage').textContent = 'Cancelling';
-  await fetch(`/api/jobs/${currentJob}/cancel`, { method: 'POST' }).catch(() => {});
-};
+    canvas.addEventListener('pointerup', () => { dragging = -1; });
+    canvas.addEventListener('pointercancel', () => { dragging = -1; });
 
-async function poll() {
-  if (!currentJob) return;
-  let job;
-  try {
-    const res = await fetch(`/api/jobs/${currentJob}`);
-    if (!res.ok) throw new Error('Lost track of the job');
-    job = await res.json();
-  } catch (err) { stopPolling(); setBusy(false); show('failure', err.message); return; }
+    $('zone-btn').onclick = () => {
+      zoneMode = !zoneMode;
+      if (zoneMode) zone = [];
+      updateZoneState();
+      draw();
+    };
+    $('zone-clear').onclick = () => { zone = []; zoneMode = false; updateZoneState(); draw(); };
+    $('line-reset').onclick = () => { line = [0.05, 0.5, 0.95, 0.5]; draw(); };
 
-  $('stage').textContent = job.stage;
-  $('speed').textContent = job.fps ? `${job.fps} fps · ${job.present} on screen` : '';
-  const known = job.progress >= 0;
-  $('bar').classList.toggle('indeterminate', !known);
-  if (known) $('bar').firstElementChild.style.width = `${Math.round(job.progress * 100)}%`;
+    function updateZoneState() {
+      $('zone-btn').textContent = zoneMode ? 'Concluir Zona' : 'Desenhar Zona';
+      const el = $('zone-state');
+      if (zoneMode) el.textContent = `Clique no vídeo para adicionar vértices (${zone.length})`;
+      else if (zone.length >= 3) el.textContent = `Zona com ${zone.length} pontos definida`;
+      else if (zone.length) el.textContent = `Faltam ${3 - zone.length} ponto(s) para fechar o polígono`;
+      else el.textContent = 'Nenhuma zona definida';
+    }
 
-  if (job.status === 'done') { stopPolling(); setBusy(false); renderResult(job); }
-  else if (job.status === 'error') { stopPolling(); setBusy(false); show('failure', job.error || 'Failed'); }
-  else if (job.status === 'cancelled') { stopPolling(); setBusy(false); show('failure', 'Cancelled.'); }
-}
+    ['count', 'flip'].forEach(id => $(id).addEventListener('change', draw));
 
-function stopPolling() { clearInterval(pollTimer); pollTimer = null; $('cancel').disabled = false; }
+    /* ---------- Controles Deslizantes ---------- */
+    $('conf').oninput = (e) => $('conf-v').textContent = (e.target.value / 100).toFixed(2);
+    $('stride').oninput = (e) => $('stride-v').textContent =
+      e.target.value === '1' ? 'Todos os frames' : `A cada ${e.target.value} frames`;
+    $('limit').oninput = (e) => $('limit-v').textContent =
+      e.target.value === '0' ? 'Vídeo completo' : `Primeiros ${e.target.value}s`;
 
-function renderResult(job) {
-  const s = job.stats || {};
-  $('player').src = `/api/jobs/${job.id}/video?t=${Date.now()}`;
-  $('heat-img').src = `/api/jobs/${job.id}/heatmap?t=${Date.now()}`;
-  $('dl-video').href = `/api/jobs/${job.id}/video`;
-  $('dl-heat').href = `/api/jobs/${job.id}/heatmap`;
-  $('dl-csv').href = `/api/jobs/${job.id}/csv`;
-  $('dl-timeline').href = `/api/jobs/${job.id}/timeline`;
-  $('dl-heat').classList.toggle('hidden', !job.has_heatmap);
-  $('tab-heat').classList.toggle('hidden', !job.has_heatmap);
+    /* ---------- Inicialização do Backend ---------- */
+    fetch('/api/config').then(r => r.json()).then(cfg => {
+      const badge = $('device-badge');
+      badge.textContent = cfg.gpu ? `Aceleração: GPU (${cfg.gpu_name})` : `Processamento: CPU (${navigator.hardwareConcurrency || 6} núcleos)`;
+      badge.classList.add('active');
+      if (!cfg.gpu) $('device').querySelector('option[value="0"]').disabled = true;
 
-  const tiles = [];
-  if (s.counted) {
-    tiles.push(['In', s.inside, 'in']);
-    tiles.push(['Out', s.outside, 'out']);
-    tiles.push(['Net (in − out)', s.net > 0 ? `+${s.net}` : s.net, '']);
-  }
-  tiles.push(['Unique people', s.unique_people, '']);
-  tiles.push(['Peak at once', s.peak_concurrent, '']);
-  tiles.push(['Speed', `${(s.fps || 0).toFixed(1)} fps`, '']);
-  $('stats').innerHTML = tiles.map(([label, value, cls]) =>
-    `<div class="stat"><span>${label}</span><b class="${cls}">${value}</b></div>`).join('');
+      const box = $('samples');
+      if (cfg.samples && cfg.samples.length) {
+        cfg.samples.forEach(s => {
+          const b = document.createElement('button');
+          b.textContent = `${s.name} (${s.size_mb} MB)`;
+          b.onclick = () => useSample(s.name, b);
+          box.appendChild(b);
+        });
+      }
 
-  const zones = s.zones || [];
-  const report = $('zone-report');
-  if (zones.length) {
-    report.innerHTML = zones.map(z =>
-      `<b>Zone “${z.name}”</b> — ${z.visitors} visitors, peak ${z.peak_occupancy} at once,
-       dwell median ${z.median_dwell}s (mean ${z.mean_dwell}s, longest ${z.max_dwell}s)`).join('<br>');
-    report.classList.remove('hidden');
-  } else {
-    report.classList.add('hidden');
-  }
+      const camBox = $('cameras');
+      if (cfg.cameras && cfg.cameras.length) {
+        cfg.cameras.forEach(c => {
+          const b = document.createElement('button');
+          b.textContent = `${c.name}`;
+          b.title = c.url;
+          b.onclick = () => {
+            document.querySelectorAll('#cameras button').forEach(el => el.classList.remove('active'));
+            b.classList.add('active');
+            $('stream-url').value = c.url;
+            connectStream(c.url, c.name);
+          };
+          camBox.appendChild(b);
+        });
+      }
+    }).catch(() => { $('device-badge').textContent = 'Dispositivo Conectado'; });
 
-  showTab('video');
-  showOnly('result');
-  $('right-title').textContent = `Result · ${s.device || ''}`;
-}
+    /* ---------- Executar Análise ---------- */
+    $('run').onclick = async () => {
+      if (!source) { show('failure', 'Selecione ou envie um vídeo primeiro.'); return; }
+      if (zone.length && zone.length < 3) {
+        show('failure', 'Uma zona necessita de pelo menos 3 pontos para formar uma área.');
+        return;
+      }
 
-$('tab-video').onclick = () => showTab('video');
-$('tab-heat').onclick = () => showTab('heat');
-$('tab-edit').onclick = () => {
-  $('player').pause();
-  showOnly('editor');
-  $('right-title').textContent = 'Place the counting line';
-  resizeCanvas();
-};
-function showTab(which) {
-  const video = which === 'video';
-  $('player').classList.toggle('hidden', !video);
-  $('heat-img').classList.toggle('hidden', video);
-  $('tab-video').classList.toggle('active', video);
-  $('tab-heat').classList.toggle('active', !video);
-  if (!video) $('player').pause();
-}
+      const payload = {
+        source_id: source.id,
+        model: $('model').value,
+        tracker: $('tracker').value,
+        device: $('device').value,
+        conf: Number(($('conf').value / 100).toFixed(2)),
+        imgsz: Number($('imgsz').value),
+        vid_stride: Number($('stride').value),
+        max_seconds: Number($('limit').value),
+        count_line: $('count').checked,
+        flip: $('flip').checked,
+        line: line.map(v => Number(v.toFixed(4))),
+        zone: zone.length >= 3 ? zone.map(p => p.map(v => Number(v.toFixed(4)))) : [],
+        trails: $('trails').checked,
+        heatmap: $('heatmap').checked,
+      };
 
-function setBusy(busy) {
-  $('run').disabled = busy || !source;
-  $('run').textContent = busy ? 'Working…' : 'Run counting';
-}
+      setBusy(true);
+      showOnly('progress');
+      $('right-title').textContent = 'Processando Análise…';
+      $('stage').innerHTML = 'Carregando modelo <strong>YOLO11</strong>…';
+      $('speed').textContent = '';
+      $('bar').classList.add('indeterminate');
 
-function showOnly(which) {
-  ['placeholder', 'editor', 'progress', 'result', 'failure'].forEach(id => $(id).classList.add('hidden'));
-  $(which).classList.remove('hidden');
-}
+      try {
+        const res = await fetch('/api/jobs', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const body = await res.json();
+        if (!res.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'Requisição rejeitada pelo servidor');
+        currentJob = body.job_id;
+        // Inicia a visualização contínua dos frames em tempo real
+        startLiveStream(currentJob);
+        pollTimer = setInterval(poll, 600);
+        poll();
+      } catch (err) {
+        setBusy(false);
+        show('failure', err.message);
+      }
+    };
 
-function show(which, message) {
-  showOnly(which);
-  if (message) $(which).textContent = message;
-}
-</script>
+    $('cancel').onclick = async () => {
+      if (!currentJob) return;
+      $('cancel').disabled = true;
+      $('stage').textContent = 'Cancelando processamento…';
+      await fetch(`/api/jobs/${currentJob}/cancel`, { method: 'POST' }).catch(() => { });
+    };
+
+    async function poll() {
+      if (!currentJob) return;
+      let job;
+      try {
+        const res = await fetch(`/api/jobs/${currentJob}`);
+        if (!res.ok) throw new Error('Conexão perdida com a tarefa.');
+        job = await res.json();
+      } catch (err) { stopPolling(); setBusy(false); show('failure', err.message); return; }
+
+      // Tradução do estágio em tempo real
+      let stageText = job.stage;
+      if (stageText.includes('Loading model')) stageText = 'Carregando pesos neurais…';
+      else if (stageText.includes('Counting')) {
+        stageText = stageText.replace('Counting - ', 'Analisando: ')
+          .replace(' in,', ' Entradas,')
+          .replace(' out', ' Saídas');
+      } else if (stageText.includes('Encoding')) stageText = 'Codificando vídeo final para reprodução…';
+
+      $('stage').innerHTML = stageText;
+      $('speed').textContent = job.fps ? `${job.fps} FPS · ${job.present} pessoas no frame` : '';
+      if (job.fps) $('live-fps').textContent = `${job.fps.toFixed(1)} FPS`;
+      $('live-present').textContent = `${job.present} na cena`;
+      const known = job.progress >= 0;
+      $('bar').classList.toggle('indeterminate', !known);
+      if (known) $('bar').firstElementChild.style.width = `${Math.round(job.progress * 100)}%`;
+
+      if (job.status === 'done') { stopPolling(); setBusy(false); renderResult(job); }
+      else if (job.status === 'error') { stopPolling(); setBusy(false); show('failure', job.error || 'Falha no processamento.'); }
+      else if (job.status === 'cancelled') { stopPolling(); setBusy(false); show('failure', 'Processamento cancelado pelo usuário.'); }
+    }
+
+    let liveStreaming = false;
+
+    function startLiveStream(jobId) {
+      liveStreaming = true;
+      const imgEl = $('live-stream');
+      if (source && source.preview) {
+        imgEl.src = source.preview;
+      }
+
+      function nextFrame() {
+        if (!liveStreaming) return;
+        const fetchImg = new Image();
+        fetchImg.onload = () => {
+          if (!liveStreaming) return;
+          imgEl.src = fetchImg.src;
+          setTimeout(nextFrame, 40);
+        };
+        fetchImg.onerror = () => {
+          if (!liveStreaming) return;
+          setTimeout(nextFrame, 150);
+        };
+        fetchImg.src = `/api/jobs/${jobId}/frame?t=${Date.now()}`;
+      }
+
+      // Inicia o ciclo de atualização contínua
+      setTimeout(nextFrame, 80);
+    }
+
+    function stopLiveStream() {
+      liveStreaming = false;
+      $('live-stream').src = '';
+    }
+
+    function stopPolling() {
+      clearInterval(pollTimer);
+      pollTimer = null;
+      $('cancel').disabled = false;
+      stopLiveStream();
+    }
+
+    function renderResult(job) {
+      const s = job.stats || {};
+      $('player').src = `/api/jobs/${job.id}/video?t=${Date.now()}`;
+      $('heat-img').src = `/api/jobs/${job.id}/heatmap?t=${Date.now()}`;
+      $('dl-video').href = `/api/jobs/${job.id}/video`;
+      $('dl-heat').href = `/api/jobs/${job.id}/heatmap`;
+      $('dl-csv').href = `/api/jobs/${job.id}/csv`;
+      $('dl-timeline').href = `/api/jobs/${job.id}/timeline`;
+      $('dl-heat').classList.toggle('hidden', !job.has_heatmap);
+      $('tab-heat').classList.toggle('hidden', !job.has_heatmap);
+
+      const tiles = [];
+      if (s.counted) {
+        tiles.push(['Entradas', s.inside, 'in', 'in']);
+        tiles.push(['Saídas', s.outside, 'out', 'out']);
+        const netFormatted = s.net > 0 ? `+${s.net}` : s.net;
+        tiles.push(['Saldo Líquido', netFormatted, 'net', 'net']);
+      }
+      tiles.push(['Pessoas Únicas', s.unique_people, 'unique', '']);
+      tiles.push(['Pico Simultâneo', s.peak_concurrent, 'peak', '']);
+      tiles.push(['Taxa de Inferência', `${(s.fps || 0).toFixed(1)} FPS`, 'speed', '']);
+
+      $('stats').innerHTML = tiles.map(([label, value, cardType, textClass]) =>
+        `<div class="stat-card ${cardType}">
+       <span>${label}</span>
+       <b class="${textClass}">${value}</b>
+     </div>`).join('');
+
+      const zones = s.zones || [];
+      const report = $('zone-report');
+      if (zones.length) {
+        report.innerHTML = zones.map(z =>
+          `<strong>Zona “${z.name}” Analisada:</strong> ${z.visitors} visitantes contabilizados, pico simultâneo de ${z.peak_occupancy} pessoas. Tempo de permanência: mediana de ${z.median_dwell}s (média de ${z.mean_dwell}s, máximo de ${z.max_dwell}s).`).join('<br>');
+        report.classList.remove('hidden');
+      } else {
+        report.classList.add('hidden');
+      }
+
+      showTab('video');
+      showOnly('result');
+      $('right-title').textContent = `Resultados da Análise (${s.device || 'CPU'})`;
+    }
+
+    $('tab-video').onclick = () => showTab('video');
+    $('tab-heat').onclick = () => showTab('heat');
+    $('tab-edit').onclick = () => {
+      $('player').pause();
+      showOnly('editor');
+      $('right-title').textContent = 'Defina a Linha de Contagem';
+      resizeCanvas();
+    };
+
+    function showTab(which) {
+      const video = which === 'video';
+      $('player').classList.toggle('hidden', !video);
+      $('heat-img').classList.toggle('hidden', video);
+      $('tab-video').classList.toggle('active', video);
+      $('tab-heat').classList.toggle('active', !video);
+      if (!video) $('player').pause();
+    }
+
+    function setBusy(busy) {
+      $('run').disabled = busy || !source;
+      $('run').innerHTML = busy
+        ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10"/></svg> Analisando…`
+        : `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg> Iniciar Processamento`;
+    }
+
+    function showOnly(which) {
+      ['placeholder', 'editor', 'progress', 'result', 'failure'].forEach(id => $(id).classList.add('hidden'));
+      $(which).classList.remove('hidden');
+    }
+
+    function show(which, message) {
+      showOnly(which);
+      if (message) $(which).textContent = message;
+    }
+  </script>
 </body>
+
 </html>

@@ -151,7 +151,8 @@ def resolve_device(requested: str) -> tuple[str | None, str]:
 
 def track_video(config: TrackingConfig,
                 on_progress: Callable[[Progress], None] | None = None,
-                should_stop: Callable[[], bool] | None = None) -> TrackingStats:
+                should_stop: Callable[[], bool] | None = None,
+                on_frame: Callable[[cv2.Mat], None] | None = None) -> TrackingStats:
     """Detect and track people, writing an annotated video plus optional heatmap and CSVs."""
     from ultralytics import YOLO
 
@@ -326,12 +327,14 @@ def track_video(config: TrackingConfig,
 
             if writer:
                 writer.write(frame)
+            if on_frame:
+                on_frame(frame)
             if config.show:
                 cv2.imshow("people-counting", frame)
                 if cv2.waitKey(1) & 0xFF in (ord("q"), 27):
                     break
 
-            if on_progress and processed % 25 == 0:
+            if on_progress and (processed % 3 == 0 or processed == 1):
                 on_progress(current)
     finally:
         capture.release()

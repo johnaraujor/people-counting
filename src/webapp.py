@@ -7,6 +7,7 @@ Upload a video, place the counting line and zone on a real frame from it, then r
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import shutil
@@ -20,7 +21,7 @@ from pathlib import Path
 
 import cv2
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from pipeline import ConfigError, Progress, TrackingConfig, track_video
@@ -58,12 +59,17 @@ class Source:
     created: float = field(default_factory=time.time)
 
     @property
+    def is_live(self) -> bool:
+        return self.frames <= 0 or self.path.startswith(("rtsp://", "http://", "https://")) or self.path.isdigit()
+
+    @property
     def duration(self) -> float:
-        return self.frames / self.fps if self.fps else 0.0
+        return self.frames / self.fps if (self.fps and self.frames > 0) else 0.0
 
     def public(self) -> dict:
         data = asdict(self)
         data.pop("path")
+        data["is_live"] = self.is_live
         data["duration"] = round(self.duration, 1)
         data["preview"] = f"/api/sources/{self.id}/preview"
         return data
@@ -78,10 +84,14 @@ class Job:
     stage: str = "Queued"
     fps: float = 0.0
     present: int = 0
+    inside: int = 0
+    outside: int = 0
+    unique: int = 0
     created: float = field(default_factory=time.time)
     stats: dict | None = None
     error: str | None = None
     cancelled: bool = False
+    latest_frame: bytes | None = None
 
     @property
     def directory(self) -> Path:
@@ -104,7 +114,7 @@ class Job:
         return self.directory / "timeline.csv"
 
     def public(self) -> dict:
-        payload = {k: v for k, v in asdict(self).items() if k != "cancelled"}
+        payload = {k: v for k, v in asdict(self).items() if k not in {"cancelled", "latest_frame"}}
         payload["has_video"] = self.result_video.exists()
         payload["has_heatmap"] = self.result_heatmap.exists()
         payload["has_csv"] = self.result_csv.exists()
@@ -116,7 +126,13 @@ SOURCES: dict[str, Source] = {}
 JOBS: dict[str, Job] = {}
 REGISTRY_LOCK = threading.Lock()
 
-app = FastAPI(title="people-counting", docs_url="/api/docs", openapi_url="/api/openapi.json")
+app = FastAPI(
+    title="EdgeVision AI — People Analytics",
+    description="API de processamento local para visão computacional, detecção (YOLO11), rastreamento (ByteTrack) e contagem de pessoas.",
+    version="1.0.0",
+    docs_url="/api/docs",
+    openapi_url="/api/openapi.json",
+)
 
 
 class JobRequest(BaseModel):
@@ -138,8 +154,22 @@ class JobRequest(BaseModel):
 
 # --------------------------------------------------------------------------- helpers
 
+def get_ffmpeg_binary() -> str | None:
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    try:
+        import imageio_ffmpeg
+        exe = imageio_ffmpeg.get_ffmpeg_exe()
+        if exe and Path(exe).exists():
+            return exe
+    except Exception:
+        pass
+    return None
+
+
 def has_ffmpeg() -> bool:
-    return shutil.which("ffmpeg") is not None
+    return get_ffmpeg_binary() is not None
 
 
 def gpu_available() -> tuple[bool, str]:
@@ -158,11 +188,12 @@ def to_browser_mp4(source: Path, target: Path) -> bool:
     OpenCV writes mp4v, which most browsers refuse. Falls back to the raw file
     if ffmpeg is missing or fails.
     """
-    if not has_ffmpeg():
+    binary = get_ffmpeg_binary()
+    if not binary:
         LOG.warning("ffmpeg not found - serving mp4v, which many browsers cannot play")
         return False
     result = subprocess.run(
-        ["ffmpeg", "-y", "-loglevel", "error", "-i", str(source),
+        [binary, "-y", "-loglevel", "error", "-i", str(source),
          "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
          "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(target)],
         capture_output=True, text=True,
@@ -173,30 +204,41 @@ def to_browser_mp4(source: Path, target: Path) -> bool:
     return True
 
 
-def probe(path: Path) -> tuple[int, int, float, int]:
-    capture = cv2.VideoCapture(str(path))
+def probe(source_input: Path | str) -> tuple[int, int, float, int]:
+    val = int(source_input) if str(source_input).isdigit() else str(source_input)
+    capture = cv2.VideoCapture(val)
     if not capture.isOpened():
-        raise HTTPException(400, "Could not read that video")
-    width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
-    height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        raise HTTPException(400, f"Não foi possível conectar ao fluxo de vídeo ou câmera: {source_input}")
+    ok, frame = capture.read()
+    if ok and frame is not None:
+        height, width = frame.shape[:2]
+    else:
+        width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
+        height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
     fps = capture.get(cv2.CAP_PROP_FPS) or 25.0
+    if fps <= 0 or fps > 120:
+        fps = 25.0
     frames = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
+    if frames < 0:
+        frames = 0
     capture.release()
     if width <= 0 or height <= 0:
-        raise HTTPException(400, "That file has no readable video stream")
+        raise HTTPException(400, "O fluxo de vídeo não forneceu resolução válida")
     return width, height, fps, frames
 
 
-def write_preview(video: Path, target: Path, frames: int) -> None:
+def write_preview(source_input: Path | str, target: Path, frames: int) -> None:
     """Grab a frame a second or so in - frame 0 is often a fade-in or a black frame."""
-    capture = cv2.VideoCapture(str(video))
-    capture.set(cv2.CAP_PROP_POS_FRAMES, min(25, max(0, frames - 1)))
+    val = int(source_input) if str(source_input).isdigit() else str(source_input)
+    capture = cv2.VideoCapture(val)
+    if frames > 25:
+        capture.set(cv2.CAP_PROP_POS_FRAMES, min(25, max(0, frames - 1)))
     ok, frame = capture.read()
     if not ok:
         capture.set(cv2.CAP_PROP_POS_FRAMES, 0)
         ok, frame = capture.read()
     capture.release()
-    if ok:
+    if ok and frame is not None:
         cv2.imwrite(str(target), frame, [cv2.IMWRITE_JPEG_QUALITY, 85])
 
 
@@ -217,6 +259,40 @@ def sample_videos() -> list[dict]:
             if p.is_file() and p.suffix.lower() in VIDEO_SUFFIXES]
 
 
+def public_cameras() -> list[dict]:
+    return [
+        {
+            "name": "Webcam Local (Dispositivo 0)",
+            "url": "0",
+            "type": "Webcam USB/Integrada"
+        },
+        {
+            "name": "Stream Pedestres em Trânsito (HD)",
+            "url": "https://videos.pexels.com/video-files/5021553/5021553-hd_1920_1080_30fps.mp4",
+            "type": "Stream HTTP"
+        },
+        {
+            "name": "Stream Praça Pública (HLS)",
+            "url": "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+            "type": "Stream HLS"
+        }
+    ]
+
+
+def register_source(path: Path | str, name: str) -> Source:
+    width, height, fps, frames = probe(path)
+    source_id = uuid.uuid4().hex[:12]
+    directory = SOURCES_DIR / source_id
+    directory.mkdir(parents=True, exist_ok=True)
+    write_preview(path, directory / "preview.jpg", frames)
+
+    source = Source(id=source_id, name=name, path=str(path), width=width, height=height,
+                    fps=fps, frames=frames)
+    with REGISTRY_LOCK:
+        SOURCES[source_id] = source
+    return source
+
+
 def run_job(job: Job, config: TrackingConfig, raw_output: Path) -> None:
     job.status = "running"
     job.stage = "Loading model"
@@ -225,10 +301,28 @@ def run_job(job: Job, config: TrackingConfig, raw_output: Path) -> None:
         job.progress = p.fraction if p.fraction is not None else -1.0
         job.fps = round(p.fps, 1)
         job.present = p.present
-        job.stage = f"Counting - {p.inside} in, {p.outside} out"
+        job.inside = p.inside
+        job.outside = p.outside
+        job.unique = p.unique_people
+        job.stage = f"Analisando - {p.inside} in, {p.outside} out"
+
+    def on_frame(frame: cv2.Mat) -> None:
+        try:
+            h, w = frame.shape[:2]
+            target_w = 854
+            if w > target_w:
+                scale = target_w / w
+                frame_small = cv2.resize(frame, (target_w, int(h * scale)))
+            else:
+                frame_small = frame
+            ok, buf = cv2.imencode(".jpg", frame_small, [cv2.IMWRITE_JPEG_QUALITY, 75])
+            if ok:
+                job.latest_frame = buf.tobytes()
+        except Exception:
+            pass
 
     try:
-        stats = track_video(config, on_progress=on_progress, should_stop=lambda: job.cancelled)
+        stats = track_video(config, on_progress=on_progress, should_stop=lambda: job.cancelled, on_frame=on_frame)
 
         if job.cancelled:
             job.status, job.stage = "cancelled", "Cancelled"
@@ -278,6 +372,7 @@ def config() -> dict:
     gpu, gpu_name = gpu_available()
     return {
         "samples": sample_videos(),
+        "cameras": public_cameras(),
         "models": sorted(ALLOWED_MODELS),
         "trackers": sorted(ALLOWED_TRACKERS),
         "max_upload_mb": MAX_UPLOAD_MB,
@@ -289,8 +384,15 @@ def config() -> dict:
 
 @app.post("/api/sources")
 async def create_source(file: UploadFile | None = File(default=None),
-                        sample: str = Form(default="")) -> dict:
-    """Register a video and return its geometry plus a preview frame to draw on."""
+                        sample: str = Form(default=""),
+                        url: str = Form(default=""),
+                        name: str = Form(default="")) -> dict:
+    """Registra um arquivo de vídeo, amostra local ou URL de Câmera IP / RTSP / Webcam."""
+    if url.strip():
+        url_clean = url.strip()
+        stream_name = name.strip() or (f"Webcam {url_clean}" if url_clean.isdigit() else "Câmera IP / Ao Vivo")
+        return register_source(url_clean, stream_name).public()
+
     if sample:
         path = (DATA_DIR / sample).resolve()
         # Guard against a crafted `sample` escaping the data directory.
@@ -299,7 +401,7 @@ async def create_source(file: UploadFile | None = File(default=None),
         return register_source(path, path.name).public()
 
     if file is None or not file.filename:
-        raise HTTPException(400, "Provide a video file or pick one of the samples")
+        raise HTTPException(400, "Forneça um arquivo de vídeo, uma amostra ou uma URL de Câmera IP / RTSP")
 
     suffix = Path(file.filename).suffix.lower()
     if suffix not in VIDEO_SUFFIXES:
@@ -363,7 +465,9 @@ def create_job(request: JobRequest) -> dict:
     directory.mkdir(parents=True, exist_ok=True)
     raw_output = directory / "raw.mp4"
 
-    job = Job(id=job_id, name=source.name)
+    preview_file = SOURCES_DIR / source.id / "preview.jpg"
+    initial_frame = preview_file.read_bytes() if preview_file.exists() else None
+    job = Job(id=job_id, name=source.name, latest_frame=initial_frame)
     zones = []
     if request.zone:
         points = " ".join(f"{x:.4f},{y:.4f}" for x, y in request.zone)
@@ -426,6 +530,43 @@ def _artifact(job_id: str, attribute: str, media_type: str, filename: str) -> Fi
         raise HTTPException(404, "Not available for this job")
     stem = Path(job.name).stem
     return FileResponse(path, media_type=media_type, filename=f"{stem}_{filename}")
+
+
+@app.get("/api/jobs/{job_id}/stream")
+async def job_stream(job_id: str):
+    job = JOBS.get(job_id)
+    if job is None:
+        raise HTTPException(404, "Unknown job")
+
+    async def generator():
+        last_frame = None
+        while job.status in {"queued", "running"}:
+            if job.latest_frame is not None and job.latest_frame != last_frame:
+                last_frame = job.latest_frame
+                yield (b"--frame\r\n"
+                       b"Content-Type: image/jpeg\r\n\r\n" + last_frame + b"\r\n")
+            await asyncio.sleep(0.04)
+        if job.latest_frame is not None:
+            yield (b"--frame\r\n"
+                   b"Content-Type: image/jpeg\r\n\r\n" + job.latest_frame + b"\r\n")
+
+    return StreamingResponse(
+        generator(),
+        media_type="multipart/x-mixed-replace; boundary=frame",
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache"}
+    )
+
+
+@app.get("/api/jobs/{job_id}/frame")
+def job_frame(job_id: str):
+    job = JOBS.get(job_id)
+    if job is None or job.latest_frame is None:
+        raise HTTPException(404, "Frame not available")
+    return Response(
+        content=job.latest_frame,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache"}
+    )
 
 
 @app.get("/api/jobs/{job_id}/video")
